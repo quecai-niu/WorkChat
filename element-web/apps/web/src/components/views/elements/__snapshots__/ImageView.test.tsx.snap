@@ -159,14 +159,21 @@ exports[`<ImageView /> > renders correctly 1`] = `
       <div
         class="mx_ImageView_image_wrapper"
       >
+        <div
+          class="mx_ImageView_pending"
+        >
+          <div
+            class="mx_ImageView_status"
+            role="status"
+          >
+            Loading…
+          </div>
+        </div>
         <img
           class="mx_ImageView_image "
           draggable="true"
           src="https://example.com/image.png"
-          style="transform: translateX(0px)
-                        translateY(0px)
-                        scale(0)
-                        rotate(0deg); cursor: zoom-out;"
+          style="transform: rotate(0deg); max-width: 95%; max-height: 95%; object-fit: contain; cursor: zoom-out;"
         />
       </div>
     </div>

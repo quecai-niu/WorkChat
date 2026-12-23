@@ -89,6 +89,7 @@ interface IProps {
         positionY: number;
         width: number;
         height: number;
+        preview?: { image: HTMLImageElement; src: string };
     };
     onFinished(): void;
 
@@ -100,6 +101,8 @@ interface IProps {
 }
 
 interface IState {
+    loadState: "loading" | "slow" | "error" | "ready";
+    attempt: number;
     zoom: number;
     minZoom: number;
     maxZoom: number;
@@ -128,6 +131,8 @@ export default class ImageView extends React.Component<IProps, IState> {
         }
 
         this.state = {
+            loadState: "loading",
+            attempt: 0,
             zoom: 0, // We default to 0 and override this in imageLoaded once we have naturalSize
             minZoom: MAX_SCALE,
             maxZoom: MAX_SCALE,
@@ -153,7 +158,7 @@ export default class ImageView extends React.Component<IProps, IState> {
     private previousY = 0;
 
     private animatingLoading = false;
-    private imageIsLoaded = false;
+    private loadTimer?: number;
     // Whether the first image has loaded; only that one animates in from its thumbnail.
     private hasLoadedOnce = false;
 
@@ -176,8 +181,7 @@ export default class ImageView extends React.Component<IProps, IState> {
         this.focusLock.current.addEventListener("wheel", this.onWheel, { passive: false });
         // We want to recalculate zoom whenever the window's size changes
         window.addEventListener("resize", this.recalculateZoom);
-        // After the image loads for the first time we want to calculate the zoom
-        this.image.current?.addEventListener("load", this.imageLoaded);
+        this.checkImage();
         this.watchImage(this.props.mxEvent);
     }
 
@@ -190,28 +194,68 @@ export default class ImageView extends React.Component<IProps, IState> {
 
         // A new image is being shown (prev/next navigation): forget the zoom, rotation and panning
         // of the previous one. The zoom is recalculated once the new image has loaded.
-        this.imageIsLoaded = false;
         this.animatingLoading = false;
-        this.setState({
-            zoom: 0,
-            minZoom: MAX_SCALE,
-            maxZoom: MAX_SCALE,
-            rotation: 0,
-            translationX: 0,
-            translationY: 0,
-            moving: false,
-        });
+        this.setState(
+            {
+                loadState: "loading",
+                zoom: 0,
+                minZoom: MAX_SCALE,
+                maxZoom: MAX_SCALE,
+                rotation: 0,
+                translationX: 0,
+                translationY: 0,
+                moving: false,
+            },
+            this.checkImage,
+        );
     }
 
     public componentWillUnmount(): void {
         this.focusLock.current.removeEventListener("wheel", this.onWheel);
         window.removeEventListener("resize", this.recalculateZoom);
-        this.image.current?.removeEventListener("load", this.imageLoaded);
+        window.clearTimeout(this.loadTimer);
         this.props.mxEvent?.off(MatrixEventEvent.BeforeRedaction, this.closeRemovedImage);
     }
 
+    private checkImage = (): void => {
+        window.clearTimeout(this.loadTimer);
+        if (!this.props.src) return;
+        // A cached image can already be decoded when the dialog mounts.
+        if (this.image.current?.complete && this.image.current.naturalWidth) {
+            this.imageLoaded();
+            return;
+        }
+        this.loadTimer = window.setTimeout(() => {
+            if (this.image.current?.complete && this.image.current.naturalWidth) this.imageLoaded();
+            else this.setState({ loadState: "slow" });
+        }, 15000);
+    };
+
+    private imageFailed = (): void => {
+        window.clearTimeout(this.loadTimer);
+        if (this.props.src) this.setState({ loadState: "error" });
+    };
+
+    private retryImage = (): void => {
+        this.setState(({ attempt }) => ({ attempt: attempt + 1, loadState: "loading" }), this.checkImage);
+    };
+
+    private drawPreview = (canvas: HTMLCanvasElement | null): void => {
+        const preview = this.props.thumbnailInfo?.preview;
+        if (!canvas || !preview) return;
+        const { image, src } = preview;
+        if (image.src !== src || !image.complete || !image.naturalWidth || !image.naturalHeight) return;
+        // Keep a bounded, display-only preview without another authenticated request or a persistent copy.
+        const ratio = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+        canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    };
+
     private imageLoaded = (): void => {
-        if (!this.image.current) return;
+        if (!this.image.current?.naturalWidth || !this.image.current.naturalHeight) return;
+        window.clearTimeout(this.loadTimer);
+        if (this.state.loadState === "ready") return;
         // First, we calculate the zoom, so that the image has the same size as
         // the thumbnail
         const { thumbnailInfo } = this.props;
@@ -222,10 +266,10 @@ export default class ImageView extends React.Component<IProps, IState> {
 
         // Once the zoom is set, we the image is considered loaded and we can
         // start animating it into the center of the screen
-        this.imageIsLoaded = true;
         this.animatingLoading = true;
         this.setZoomAndRotation();
         this.setState({
+            loadState: "ready",
             translationX: 0,
             translationY: 0,
         });
@@ -235,7 +279,7 @@ export default class ImageView extends React.Component<IProps, IState> {
     };
 
     private recalculateZoom = (): void => {
-        this.setZoomAndRotation();
+        if (this.state.loadState === "ready") this.setZoomAndRotation();
     };
 
     private setZoomAndRotation = (inputRotation?: number): void => {
@@ -250,6 +294,10 @@ export default class ImageView extends React.Component<IProps, IState> {
         // If the image is rotated take it into account
         const width = imageIsNotFlipped ? image.naturalWidth : image.naturalHeight;
         const height = imageIsNotFlipped ? image.naturalHeight : image.naturalWidth;
+        if (!width || !height || !imageWrapper.clientWidth || !imageWrapper.clientHeight) {
+            this.setState({ rotation });
+            return;
+        }
 
         const zoomX = imageWrapper.clientWidth / width;
         const zoomY = imageWrapper.clientHeight / height;
@@ -282,6 +330,7 @@ export default class ImageView extends React.Component<IProps, IState> {
     };
 
     private zoomDelta(delta: number, anchorX?: number, anchorY?: number): void {
+        if (!this.state.zoom) return;
         this.zoom(this.state.zoom + delta, anchorX, anchorY);
     }
 
@@ -504,7 +553,7 @@ export default class ImageView extends React.Component<IProps, IState> {
 
         let transitionClassName;
         if (this.animatingLoading) transitionClassName = "mx_ImageView_image_animatingLoading";
-        else if (this.state.moving || !this.imageIsLoaded) transitionClassName = "";
+        else if (this.state.moving || this.state.loadState !== "ready") transitionClassName = "";
         else transitionClassName = "mx_ImageView_image_animating";
 
         const rotationDegrees = this.state.rotation + "deg";
@@ -515,12 +564,14 @@ export default class ImageView extends React.Component<IProps, IState> {
         // First, we translate and only then we rotate, otherwise
         // we would apply the translation to an already rotated
         // image causing it translate in the wrong direction.
-        const style: CSSProperties = {
-            transform: `translateX(${translatePixelsX})
+        const style: CSSProperties = zoom
+            ? {
+                  transform: `translateX(${translatePixelsX})
                         translateY(${translatePixelsY})
                         scale(${zoom})
                         rotate(${rotationDegrees})`,
-        };
+              }
+            : { transform: `rotate(${rotationDegrees})`, maxWidth: "95%", maxHeight: "95%", objectFit: "contain" };
 
         if (this.state.moving) style.cursor = "grabbing";
         else if (this.state.zoom === this.state.minZoom) style.cursor = "zoom-in";
@@ -612,10 +663,27 @@ export default class ImageView extends React.Component<IProps, IState> {
                         {_t("timeline|m.image|error")}
                     </MediaProcessingError>
                 )}
-                {/* Hidden rather than removed: the load listener added on mount must stay on this element */}
+                {this.props.src && this.state.loadState !== "ready" && (
+                    <div className="mx_ImageView_pending">
+                        {this.props.thumbnailInfo?.preview && <canvas ref={this.drawPreview} aria-hidden="true" />}
+                        <div className="mx_ImageView_status" role="status" onMouseDown={(e) => e.stopPropagation()}>
+                            {this.state.loadState === "error"
+                                ? _t("timeline|m.image|error_downloading")
+                                : _t("common|loading")}
+                            {this.state.loadState !== "loading" && (
+                                <AccessibleButton kind="primary_sm" onClick={this.retryImage}>
+                                    {_t("action|retry")}
+                                </AccessibleButton>
+                            )}
+                        </div>
+                    </div>
+                )}
                 <img
+                    key={this.state.attempt}
                     src={this.props.src ?? undefined}
-                    hidden={this.props.src === null}
+                    hidden={!this.props.src || this.state.loadState === "error"}
+                    onLoad={this.imageLoaded}
+                    onError={this.imageFailed}
                     style={style}
                     alt={this.props.name}
                     ref={this.image}

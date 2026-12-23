@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Johannes Camp jcamp@gmx.de
 Copyright 2026 Keli Fancher
 
@@ -97,9 +98,18 @@ describe("NavigableImageViewDialog", () => {
         const ev2 = mkImageEvent("$img2", roomId, "second");
         mockTimeline([ev1, ev2]);
 
-        render(<NavigableImageViewDialog initialEvent={ev1} initialSrc="blob:initial-src" onFinished={() => {}} />);
+        const thumbnailInfo = { positionX: 0, positionY: 0, width: 100, height: 80 };
+        render(
+            <NavigableImageViewDialog
+                initialEvent={ev1}
+                initialSrc="blob:initial-src"
+                thumbnailInfo={thumbnailInfo}
+                onFinished={() => {}}
+            />,
+        );
 
         expect(screen.getByTestId("name")).toHaveTextContent("first");
+        expect(mockImageView).toHaveBeenLastCalledWith(expect.objectContaining({ thumbnailInfo }));
         await waitFor(() => {
             expect(screen.getByTestId("src")).toHaveTextContent("blob:mock-src");
         });
@@ -110,6 +120,8 @@ describe("NavigableImageViewDialog", () => {
         await userEvent.click(screen.getByText("next"));
 
         expect(await screen.findByTestId("name")).toHaveTextContent("second");
-        expect(mockImageView).toHaveBeenLastCalledWith(expect.objectContaining({ mxEvent: ev2 }));
+        expect(mockImageView).toHaveBeenLastCalledWith(
+            expect.objectContaining({ mxEvent: ev2, thumbnailInfo: undefined }),
+        );
     });
 });

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -836,6 +837,9 @@ describe("ImageBodyViewModel", () => {
         const clientRect = { width: 100, height: 80, x: 10, y: 20 };
         const imageRefWithRect = {
             current: {
+                src: "https://server/thumb.png",
+                complete: true,
+                naturalWidth: 800,
                 getBoundingClientRect: () => clientRect,
             },
         } as RefObject<HTMLImageElement>;
@@ -861,6 +865,7 @@ describe("ImageBodyViewModel", () => {
                     height: 80,
                     positionX: 10,
                     positionY: 20,
+                    preview: { image: imageRefWithRect.current, src: "https://server/thumb.png" },
                 },
             }),
             "mx_Dialog_lightbox",

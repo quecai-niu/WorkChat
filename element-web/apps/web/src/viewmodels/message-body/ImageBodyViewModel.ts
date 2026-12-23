@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -475,13 +476,19 @@ export class ImageBodyViewModel
         }
 
         let thumbnailInfo: ComponentProps<typeof NavigableImageViewDialog>["thumbnailInfo"];
-        if (this.props.imageRef.current) {
-            const clientRect = this.props.imageRef.current.getBoundingClientRect();
+        const image = this.props.imageRef.current;
+        if (image) {
+            const clientRect = image.getBoundingClientRect();
             thumbnailInfo = {
                 width: clientRect.width,
                 height: clientRect.height,
                 positionX: clientRect.x,
                 positionY: clientRect.y,
+                // Reuse only the pixels already displayed for this message, including safe thumbnail-only media.
+                preview:
+                    image.complete && image.naturalWidth && (image.src === httpUrl || image.src === this.state.thumbUrl)
+                        ? { image, src: image.src }
+                        : undefined,
             };
         }
 

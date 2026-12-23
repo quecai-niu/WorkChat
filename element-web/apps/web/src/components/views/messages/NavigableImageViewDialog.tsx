@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Johannes Camp jcamp@gmx.de
 Copyright 2026 Keli Fancher
 
@@ -65,7 +66,7 @@ export default function NavigableImageViewDialog({
             name={name}
             mxEvent={currentEvent}
             permalinkCreator={permalinkCreator}
-            thumbnailInfo={thumbnailInfo}
+            thumbnailInfo={currentEvent === initialEvent ? thumbnailInfo : undefined}
             onFinished={onFinished}
             navigation={vm}
         />

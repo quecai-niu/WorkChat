@@ -296,19 +296,24 @@ async function test() {
         console.log("通过重新加载后历史不恢复");
 
         const png = await app.evaluate(({ nativeImage }) => {
-            const pixels = Buffer.alloc(680 * 480 * 4, 255);
+            // 上方加入细节，使实际文件超过 1 MiB，确保高分屏也先取缩略图。
+            const pixels = Buffer.alloc(2093 * 1283 * 4, 255);
+            let seed = 49;
             for (let i = 0; i < pixels.length; i += 4) {
-                pixels[i] = 140;
-                pixels[i + 1] = 176;
-                pixels[i + 2] = 40;
+                seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+                const noise = i < pixels.length / 5;
+                pixels[i] = noise ? seed >>> 24 : 140;
+                pixels[i + 1] = noise ? seed >>> 16 : 176;
+                pixels[i + 2] = noise ? seed >>> 8 : 40;
             }
-            return nativeImage.createFromBitmap(pixels, { width: 680, height: 480 }).toPNG().toString("base64");
+            return nativeImage.createFromBitmap(pixels, { width: 2093, height: 1283 }).toPNG().toString("base64");
         });
         const image = Buffer.from(png, "base64");
+        assert.ok(image.length > 1024 * 1024);
         const { content_uri } = await api("alice", "/_matrix/media/v3/upload?filename=preview.png", image);
         const imageEvent = await api("alice", mx + "/rooms/" + room_id + "/send/m.room.message/" + randomUUID(), {
             body: "preview.png", msgtype: "m.image", url: content_uri,
-            info: { w: 680, h: 480, size: image.length, mimetype: "image/png" },
+            info: { w: 2093, h: 1283, size: image.length, mimetype: "image/png", "org.matrix.msc4230.is_animated": false },
         }, "PUT");
         await button("稍后").click({ timeout: 1500 }).catch(() => {});
         await button("确定").click({ timeout: 1000 }).catch(() => {});
@@ -317,14 +322,31 @@ async function test() {
         await expect(imageBubble.locator('img[alt="preview.png"]').last()).toBeHidden();
         await bringForward();
         await reveal(imageBubble);
-        await imageBubble.locator('img[alt="preview.png"]').last().click();
+        const thumbnail = imageBubble.locator('img[alt="preview.png"]').last();
+        await thumbnail.evaluate((img) => img.decode());
+        assert.ok(await thumbnail.evaluate((img) => img.naturalWidth < 2093));
+        const originalRoute = "**/media/download/lab.test/" + content_uri.split("/").at(-1) + "*";
+        await page.route(originalRoute, (route) => route.abort("failed"));
+        await thumbnail.click();
         const preview = page.locator(".mx_ImageView");
-        await preview.waitFor();
-        await page.waitForFunction(() => document.querySelector(".mx_ImageView img[alt='preview.png']")?.naturalWidth);
+        const retry = preview.getByRole("button", { name: "重试" });
+        await expect(retry).toBeVisible();
+        const showsGreen = () => win.evaluate(async (window) => {
+            const [width, height] = window.getContentSize();
+            const rect = { x: Math.floor(width / 2), y: Math.floor(height / 2), width: 4, height: 4 };
+            const [blue, green, red] = (await window.webContents.capturePage(rect)).toBitmap();
+            return Math.abs(blue - 140) < 20 && Math.abs(green - 176) < 20 && Math.abs(red - 40) < 20;
+        });
+        await expect.poll(showsGreen).toBe(true);
+        await page.unroute(originalRoute);
+        await retry.click();
+        await expect(preview.locator("canvas")).toHaveCount(0);
+        await expect(preview.locator(".mx_ImageView_image")).toHaveJSProperty("naturalWidth", 2093);
+        await expect.poll(showsGreen).toBe(true);
         await recognize("bob");
         await change("clear");
         await expect(preview).toHaveCount(0, { timeout: 10000 });
-        console.log("通过图片预览识别和清空后关闭大图");
+        console.log("通过原图断网时保留缩略图、重试后显示原图、预览识别和清空后关闭大图");
 
         const timeline = page.getByTestId("timeline");
         const checkCrop = async (item, user, where) => {

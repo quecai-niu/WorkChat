@@ -11,7 +11,7 @@ Modified by WorkChat, 2026-12-23.
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import React from "react";
-import { render, fireEvent, waitFor } from "test-utils-rtl";
+import { act, render, fireEvent, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import fetchMock from "@fetch-mock/vitest";
 import { MatrixEvent, MatrixEventEvent } from "matrix-js-sdk/src/matrix";
@@ -210,6 +210,85 @@ describe("<ImageView />", () => {
         const { container, getByText } = render(<ImageView src={null} onFinished={vi.fn()} />);
         expect(getByText("Unable to show image due to error")).toBeInTheDocument();
         expect(container.querySelector(".mx_ImageView_image")).not.toBeVisible();
+    });
+
+    it("keeps the decoded thumbnail on failure and replaces it when retry succeeds", () => {
+        const thumb = document.createElement("img");
+        Object.defineProperties(thumb, {
+            src: { value: "blob:thumb" },
+            complete: { value: true },
+            naturalWidth: { value: 800 },
+            naturalHeight: { value: 490 },
+        });
+        const drawImage = vi.fn();
+        const context = vi
+            .spyOn(HTMLCanvasElement.prototype, "getContext")
+            .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+        try {
+            const onFinished = vi.fn();
+            const { container, getByRole, queryByRole } = render(
+                <ImageView
+                    src="https://example.com/original.png"
+                    onFinished={onFinished}
+                    thumbnailInfo={{
+                        positionX: 0,
+                        positionY: 0,
+                        width: 200,
+                        height: 122,
+                        preview: { image: thumb, src: thumb.src },
+                    }}
+                />,
+            );
+            expect(drawImage).toHaveBeenCalledWith(thumb, 0, 0, 800, 490);
+            const original = container.querySelector("img.mx_ImageView_image")!;
+            fireEvent.error(original);
+            expect(getByRole("status")).toHaveTextContent("Error downloading image");
+            expect(container.querySelector("canvas")).toBeInTheDocument();
+            const retry = getByRole("button", { name: "Retry" });
+            fireEvent.mouseDown(retry);
+            fireEvent.click(retry);
+            expect(onFinished).not.toHaveBeenCalled();
+            const retried = container.querySelector("img.mx_ImageView_image")!;
+            expect(retried).not.toBe(original);
+            expect(retried).toHaveAttribute("src", "https://example.com/original.png");
+            Object.defineProperties(retried, { naturalWidth: { value: 2093 }, naturalHeight: { value: 1283 } });
+            fireEvent.load(retried);
+            expect(queryByRole("status")).toBeNull();
+            expect(container.querySelector("canvas")).toBeNull();
+            expect(retried).toBeVisible();
+            expect((retried as HTMLImageElement).style.transform).not.toContain("scale(0)");
+        } finally {
+            context.mockRestore();
+        }
+    });
+
+    it("offers a retry for a stalled image, resets on navigation and accepts late success", () => {
+        vi.useFakeTimers();
+        try {
+            const { container, getByRole, queryByRole, rerender, unmount } = render(
+                <ImageView src="https://example.com/slow.png" onFinished={vi.fn()} />,
+            );
+            act(() => {
+                vi.advanceTimersByTime(15000);
+            });
+            expect(getByRole("button", { name: "Retry" })).toBeVisible();
+            rerender(<ImageView src="https://example.com/next.png" onFinished={vi.fn()} />);
+            expect(queryByRole("button", { name: "Retry" })).toBeNull();
+            const image = container.querySelector<HTMLImageElement>("img.mx_ImageView_image")!;
+            Object.defineProperties(image, {
+                complete: { value: true },
+                naturalWidth: { value: 2093 },
+                naturalHeight: { value: 1283 },
+            });
+            act(() => {
+                vi.advanceTimersByTime(15000);
+            });
+            expect(queryByRole("status")).toBeNull();
+            expect(image.style.transform).not.toContain("scale(0)");
+            unmount();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("closes on Escape key", () => {

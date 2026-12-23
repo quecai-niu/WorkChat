@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- Copyright (c) 2026 quecai-niu | SPDX-License-Identifier: LicenseRef-MITNC-1.0 | ./LICENSE-MITNC-1.0 -->
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow,noarchive">
+    <title>群聊邀请 · WorkChat</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/join/page.css">
+    <script src="/join/page.js" defer></script>
+</head>
+<body>
+    <header>
+        <div class="brand">
+            <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+                <rect width="40" height="40" rx="13" fill="#087960"/>
+                <path d="M10 11h20v13a4 4 0 0 1-4 4h-8l-6 4v-5a4 4 0 0 1-2-3Z" fill="white"/>
+                <path d="M15 17h10M15 22h6" stroke="#087960" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            WorkChat
+        </div>
+        <span>内部聊天</span>
+    </header>
+    <main>
+        <article aria-live="polite">
+            <div class="top">群聊邀请</div>
+            <div id="status" role="status">正在核对邀请…</div>
+            <div id="error" hidden>
+                <svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true">
+                    <circle cx="40" cy="40" r="40" fill="#eff4f3"/>
+                    <path d="M40 24v20m0 10v1" stroke="#526c66" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+                <h1 id="errorTitle"></h1>
+                <p id="errorText"></p>
+                <button id="retry" class="primary" type="button" hidden>重新加载</button>
+            </div>
+            <div id="group" hidden>
+                <div class="identity">
+                    <div id="avatar" aria-hidden="true"></div>
+                    <h1 id="name" dir="auto"></h1>
+                    <div class="summary"><span id="count"></span><span id="mode"></span></div>
+                </div>
+                <div id="numberCard" hidden>
+                    <div class="numberRow">
+                        <span>群号</span><strong id="number"></strong>
+                        <button id="copyNumber" type="button">复制群号</button>
+                    </div>
+                    <small>在 WorkChat 1.12.47 或更高版本按 Ctrl + K 搜索群号</small>
+                </div>
+                <p id="description"></p>
+                <a class="primary" id="open">打开 WorkChat
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </a>
+                <button id="copy" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/>
+                    </svg>
+                    <span id="copyText">复制邀请链接</span>
+                </button>
+                <input id="manual" readonly aria-label="手动复制群号或链接" hidden>
+                <p id="hint" role="status">首次登录会通过培训网站验证邮箱并自动注册。</p>
+                <aside id="installer" hidden>
+                    <div><strong>未安装或版本较旧？</strong><small id="version"></small></div>
+                    <a id="download">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M1 3 9 2v7H1zm9-1 9-1v8h-9zM1 10h8v7l-8-1zm9 0h9v9l-9-2z"/>
+                        </svg>
+                        下载 Windows 版
+                    </a>
+                </aside>
+                <footer id="expiry"></footer>
+            </div>
+        </article>
+    </main>
+</body>
+</html>

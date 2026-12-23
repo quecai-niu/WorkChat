@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- Copyright (c) 2026 quecai-niu | SPDX-License-Identifier: LicenseRef-MITNC-1.0 | ./LICENSE-MITNC-1.0 -->
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://learn.example.org; img-src 'self' blob:; base-uri 'none'; form-action 'self'; object-src 'none'">
+    <title>聊天归档 · 管理台</title>
+    <link rel="stylesheet" href="./style.css">
+    <script defer src="./app.js"></script>
+</head>
+<body>
+    <header>
+        <div class="wrap heading">
+            <span class="logo" aria-hidden="true">▤</span>
+            <strong>聊天归档</strong><span class="desc">管理台</span>
+            <div class="spacer"></div><span id="accountName"></span>
+            <button id="logout" hidden>退出</button>
+        </div>
+    </header>
+    <main class="wrap">
+        <section id="login" class="card" hidden>
+            <h1>管理员登录</h1>
+            <p>仅限指定管理员使用。查询、文件下载和水印识别都会留下访问记录。</p>
+            <form id="signin" method="post">
+                <button class="primary" type="submit">使用统一账号进入</button>
+            </form>
+            <p class="note">无操作 15 分钟后自动锁定归档页面。</p>
+        </section>
+        <div id="work" hidden>
+            <nav aria-label="管理功能">
+                <button data-view="messages" aria-pressed="true">聊天记录</button>
+                <button data-view="actions" aria-pressed="false">操作记录</button>
+                <button data-view="identify" aria-pressed="false">拍屏识别</button>
+                <button data-view="textMark" aria-pressed="false">文字识别</button>
+                <button data-view="updates" aria-pressed="false">客户端更新</button>
+            </nav>
+            <section id="updates" class="card" hidden>
+                <div class="heading"><h1>Windows 客户端</h1><span id="updateVersion" class="tag"></span></div>
+                <p id="updateSummary" role="status">正在读取发布信息…</p>
+                <form id="updatePolicy" hidden>
+                    <fieldset>
+                        <legend>更新方式</legend>
+                        <label><input type="radio" name="mode" value="auto" required>普通更新</label>
+                        <p>下载期间可以继续聊天，校验通过后自动安装并重启聊天软件。1.12.44 及更早版本首次升级时需先正常退出一次。</p>
+                        <label><input type="radio" name="mode" value="force">强制更新</label>
+                        <p>要求旧版用户更新到当前版本。拒绝更新将无法使用聊天，直到更新完成或管理员解除限制。</p>
+                    </fieldset>
+                    <p class="note">未内置更新功能的早期版本需手动安装一次。开启强制更新前，请先把安装包提供给这些用户。</p>
+                    <div class="tools">
+                        <a id="updateDownload" download>下载 Windows 安装包</a>
+                        <button type="submit" class="primary" disabled>保存更新方式</button>
+                    </div>
+                </form>
+            </section>
+            <section id="records">
+                <form id="filters" class="card">
+                    <label>数字用户名<input id="account" list="people" type="search" inputmode="numeric"
+                        pattern="[1-9][0-9]{9}" title="请输入完整的 10 位数字用户名" placeholder="全部账号" autocomplete="off">
+                        <datalist id="people"></datalist></label>
+                    <label>会话<select id="room"><option value="">全部会话</option></select></label>
+                    <label>起始时间<input type="datetime-local" id="from"></label>
+                    <label>结束时间<input type="datetime-local" id="until"></label>
+                    <div class="tools">
+                        <button type="reset">重置</button>
+                        <button type="submit" class="primary">查询</button>
+                    </div>
+                </form>
+                <div class="heading"><h1 id="resultsTitle">消息归档</h1><span id="count"></span></div>
+                <p class="note" id="scope">仅显示未清空、未到期的消息。按发送账号筛选，显示本机时间。结束时间不计入范围。</p>
+                <div id="rows" class="card" aria-live="polite"></div>
+                <button id="more" hidden>查看更多</button>
+            </section>
+            <section id="textMark" class="card" hidden>
+                <h1>识别文字中的账号标记</h1>
+                <p>直接粘贴从新版客户端复制的聊天内容。浏览器只提交标记，正文留在本页。</p>
+                <label>聊天文字
+                    <textarea id="copiedText" rows="6" maxlength="65536" autocomplete="off" spellcheck="false" placeholder="在这里粘贴聊天文字"></textarea>
+                </label>
+                <div class="tools">
+                    <button id="clearText">清空</button>
+                    <button id="checkText" class="primary" disabled>开始识别</button>
+                </div>
+                <div id="textResult" aria-live="polite"></div>
+                <p class="note">转发平台可能删除特殊字符。结果只对应显示账号，不能证明是谁复制或分享了内容。</p>
+            </section>
+            <section id="identify" hidden>
+                <div class="photoGrid">
+                    <div class="card stage">
+                        <div id="empty">请先选择一张原始照片</div>
+                        <canvas id="preview" hidden aria-label="待识别照片预览"></canvas>
+                    </div>
+                    <div class="card photoForm">
+                        <h1>识别显示账号</h1>
+                        <p>选择截图或拍屏照片即可自动识别。新版可尝试半个气泡，拍照时尽量保留整个气泡和周围底色。若只有正文，建议保留同一条消息中至少 48 个连续、清晰的汉字和完整行宽。</p>
+                        <input type="file" id="photo" aria-label="选择照片" accept="image/jpeg,image/png,image/webp">
+                        <p class="note">支持 JPG、PNG、WebP，最大 16 MB 和 3200 万像素。照片仅交给本服务器分析，应用不保存原图。</p>
+                        <div class="tools">
+                            <button id="recognize" class="primary" disabled>开始识别</button>
+                        </div>
+                        <div id="result" aria-live="polite"></div>
+                        <p class="note">结果仅指向显示账号，无法确定拍摄人。拼接图或多个窗口可能只识别出一个账号，请按单个窗口核对。模糊、区域太小或过度压缩可能无法识别。旧版需使用完整窗口图。</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <p id="status" role="alert" hidden></p>
+    </main>
+</body>
+</html>

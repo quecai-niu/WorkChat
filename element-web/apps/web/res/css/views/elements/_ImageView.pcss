@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015, 2016 OpenMarket Ltd
 
@@ -25,6 +26,7 @@ $button-gap: var(--cpd-space-3x);
 }
 
 .mx_ImageView_image_wrapper {
+    position: relative;
     pointer-events: initial;
     display: flex;
     justify-content: center;
@@ -33,6 +35,39 @@ $button-gap: var(--cpd-space-3x);
     min-width: 0;
     height: 100%;
     overflow: hidden;
+}
+
+.mx_ImageView_pending {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    z-index: 1;
+
+    canvas {
+        width: 95%;
+        height: 95%;
+        object-fit: contain;
+    }
+}
+
+.mx_ImageView_status {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    padding: var(--cpd-space-2x) var(--cpd-space-4x);
+    border-radius: var(--cpd-space-3x);
+    font-size: var(--cpd-font-size-body-sm);
+    background: $lightbox-background-bg-color;
+    color: $lightbox-fg-color;
+    pointer-events: auto;
+
+    canvas + & {
+        position: absolute;
+        bottom: var(--cpd-space-3x);
+    }
 }
 
 .mx_ImageView_error {

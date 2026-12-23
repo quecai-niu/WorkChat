@@ -1,0 +1,103 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<RoomListToast /> > renders ChatMoved story 1`] = `
+<div>
+  <div
+    style="position: relative; width: 320px; height: 100px; background-color: grey;"
+  >
+    <div
+      class="_toast-container_1op7q_8 RoomListToast-module_toast"
+    >
+      <div
+        class="_typography_6v6n8_153 _font-body-sm-medium_6v6n8_41 _content_1op7q_73"
+      >
+        Chat moved
+      </div>
+      <button
+        aria-labelledby="react-use-id-1"
+        class="_button_1op7q_28"
+      >
+        <svg
+          aria-hidden="true"
+          fill="currentColor"
+          height="20"
+          viewBox="0 0 24 24"
+          width="20"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M6.293 6.293a1 1 0 0 1 1.414 0L12 10.586l4.293-4.293a1 1 0 1 1 1.414 1.414L13.414 12l4.293 4.293a1 1 0 0 1-1.414 1.414L12 13.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L10.586 12 6.293 7.707a1 1 0 0 1 0-1.414"
+          />
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`<RoomListToast /> > renders SectionCreated story 1`] = `
+<div>
+  <div
+    style="position: relative; width: 320px; height: 100px; background-color: grey;"
+  >
+    <div
+      class="_toast-container_1op7q_8 RoomListToast-module_toast"
+    >
+      <div
+        class="_typography_6v6n8_153 _font-body-sm-medium_6v6n8_41 _content_1op7q_73"
+      >
+        Section created
+      </div>
+      <button
+        aria-labelledby="react-use-id-1"
+        class="_button_1op7q_28"
+      >
+        <svg
+          aria-hidden="true"
+          fill="currentColor"
+          height="20"
+          viewBox="0 0 24 24"
+          width="20"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M6.293 6.293a1 1 0 0 1 1.414 0L12 10.586l4.293-4.293a1 1 0 1 1 1.414 1.414L13.414 12l4.293 4.293a1 1 0 0 1-1.414 1.414L12 13.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L10.586 12 6.293 7.707a1 1 0 0 1 0-1.414"
+          />
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`<RoomListToast /> > renders UnreadActivity story 1`] = `
+<div>
+  <div
+    style="position: relative; width: 320px; height: 100px; background-color: grey;"
+  >
+    <button
+      class="_toast-container_1op7q_8 _clickable_1op7q_46 RoomListToast-module_toast"
+      type="button"
+    >
+      <div
+        class="_typography_6v6n8_153 _font-body-sm-medium_6v6n8_41 _content_1op7q_73"
+      >
+        <svg
+          aria-hidden="true"
+          class="_icon_1op7q_24"
+          fill="currentColor"
+          height="20"
+          viewBox="0 0 24 24"
+          width="20"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M12 4.5a1 1 0 0 1 1 1v10.586l4.293-4.293a1 1 0 0 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 1 1 1.414-1.414L11 16.086V5.5a1 1 0 0 1 1-1"
+          />
+        </svg>
+        Unread messages
+      </div>
+    </button>
+  </div>
+</div>
+`;

@@ -1,0 +1,47 @@
+/*
+Copyright 2024 New Vector Ltd.
+Copyright 2021 Šimon Brandner <simon.bra.ag@gmail.com>
+Copyright 2015, 2016 OpenMarket Ltd
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE files in the repository root for full details.
+*/
+
+/** Disambiguated profile needs to have a different layout in the member tile */
+.mx_MemberTileView .mx_DisambiguatedProfile {
+    /* Name and the user status emoji share the first row (with the name truncating and the emoji always visible)
+       Disambiguated MXID gets a full row below. */
+    display: grid;
+    /* The first row is auto-placed: the name, then the optional module decoration (e.g. a badge), then the emoji.
+       The name column may shrink down to zero (truncating with an ellipsis) but never grows beyond its content.
+       The last column is flexible, so it is ignored by the intrinsic sizing of the spanning MXID row
+       (which would otherwise squash the name column). */
+    grid-template-columns: minmax(0, max-content) auto 1fr;
+    /* A module decoration (e.g. a badge) can be taller than the name, keep them centred on each other */
+    align-items: center;
+
+    .mx_DisambiguatedProfile_userStatus {
+        margin-inline-start: var(--cpd-space-1-5x);
+        /* Keep the emoji (and its tooltip trigger area) right after the name instead of stretching it */
+        justify-self: start;
+    }
+
+    .mx_DisambiguatedProfile_mxid {
+        grid-column: 1 / -1;
+        margin-inline-start: 0;
+        font: var(--cpd-font-body-sm-regular);
+        text-overflow: ellipsis;
+        overflow: hidden;
+    }
+
+    /* Only the display name (always the first child) truncates, so the decoration and the emoji are never clipped. */
+    > span:first-child {
+        /**
+        In a member tile, this span element is a grid child and so
+        we need the following for text overflow to work.
+        **/
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

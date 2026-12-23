@@ -1,0 +1,38 @@
+name: Pull Request
+on:
+    pull_request:
+        types: [opened, edited, labeled, unlabeled, synchronize]
+    merge_group:
+        types: [checks_requested]
+    workflow_call: {}
+permissions: {}
+jobs:
+    changelog:
+        name: Preview Changelog
+        runs-on: ubuntu-slim
+        steps:
+            - uses: mheap/github-action-required-labels@0ac283b4e65c1fb28ce6079dea5546ceca98ccbe # v5
+              if: github.event_name != 'merge_group'
+              with:
+                  labels: |
+                      X-Breaking-Change
+                      T-Deprecation
+                      T-Enhancement
+                      T-Defect
+                      T-Task
+                      Dependencies
+                  mode: minimum
+                  count: 1
+
+    prevent-blocked:
+        name: Prevent Blocked
+        runs-on: ubuntu-slim
+        permissions:
+            pull-requests: read
+        steps:
+            - name: Add notice
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+              if: contains(github.event.pull_request.labels.*.name, 'X-Blocked')
+              with:
+                  script: |
+                      core.setFailed("Preventing merge whilst PR is marked blocked!");

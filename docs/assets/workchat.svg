@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">WorkChat · 自托管的 Windows 团队聊天</title>
+  <desc id="desc">在聊天窗口中，鼠标移到一条消息上才会展开正文，其他消息仍保持遮挡。</desc>
+  <defs>
+    <linearGradient id="cover" x1="0" y1="0" x2="1" y2=".45">
+      <stop stop-color="#092334"/>
+      <stop offset=".62" stop-color="#0b3440"/>
+      <stop offset="1" stop-color="#096159"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#aeffe0" opacity=".22"/>
+    </pattern>
+    <clipPath id="edge"><rect width="1280" height="320" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+    <path fill="url(#cover)" d="M0 0H1280V320H0Z"/>
+    <path fill="url(#dots)" d="M624 0H1280V320H624Z"/>
+    <g stroke="#77dfc3" stroke-opacity=".19" fill="none">
+      <circle cx="970" cy="160" r="236"/>
+      <circle cx="970" cy="160" r="278"/>
+      <circle cx="970" cy="160" r="320"/>
+    </g>
+    <g transform="translate(72 78)">
+      <rect width="72" height="72" rx="22" fill="#6ce6c0"/>
+      <path d="M17 18h38v24a8 8 0 0 1-8 8H34l-12 8v-9a8 8 0 0 1-5-7Z" fill="#08333a"/>
+      <path d="M27 29h18M27 38h11" stroke="#6ce6c0" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <text x="166" y="141" font-size="78" font-weight="700" letter-spacing="-3" fill="white">WorkChat</text>
+    <text x="74" y="207" font-size="33" font-weight="500" fill="#d9f6f0">自托管的 Windows 团队聊天</text>
+    <text x="76" y="260" font-size="17" letter-spacing="3" font-weight="600" fill="#82dbca">MATRIX  /  ELECTRON  /  SYNAPSE</text>
+    <g transform="translate(722 38)">
+      <rect x="0" y="9" width="482" height="246" rx="21" fill="#092330" opacity=".42"/>
+      <rect width="482" height="246" rx="21" fill="#f4f9f8"/>
+      <path d="M0 54H482" stroke="#dce8e7"/>
+      <circle cx="28" cy="27" r="6" fill="#12a584"/>
+      <text x="47" y="35" font-weight="600" font-size="21" fill="#163c45">设计评审</text>
+      <g fill="#97b0b3"><circle cx="427" cy="28" r="3"/><circle cx="439" cy="28" r="3"/><circle cx="451" cy="28" r="3"/></g>
+      <rect x="25" y="71" width="192" height="41" rx="13" fill="#e2edec"/>
+      <path d="M44 91H199" stroke="#9bb5b7" stroke-width="8" stroke-linecap="round" stroke-dasharray="1 14"/>
+      <rect x="193" y="126" width="263" height="60" rx="15" fill="#c3f2df"/>
+      <text x="214" y="164" font-size="22" fill="#113f39">明早十点，一起看新版。</text>
+      <text x="454" y="217" text-anchor="end" font-size="17" fill="#337264">2 人已读</text>
+      <path d="M253 171l-1 46 12-11 9 18 10-5-9-18 17-2Z" fill="#092e3d" stroke="white" stroke-width="3.4" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

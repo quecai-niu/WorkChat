@@ -9,7 +9,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is a backup on 
   />
   <div
     aria-describedby="mx_Dialog_content"
-    aria-label="Remove this device"
+    aria-label="Sign out"
     class="mx_LogoutDialog mx_Dialog_fixedWidth"
     data-focus-lock-disabled="false"
     role="dialog"
@@ -54,7 +54,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is a backup on 
         <p
           class="_typography _font-body-md-regular"
         >
-          This is your only device. If you remove it you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
+          This is your only device. If you sign out, you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
         </p>
         <a
           class="_typography _font-body-md-regular"
@@ -122,7 +122,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is a backup on 
               d="M9 12.031q0-.424.288-.712A.97.97 0 0 1 10 11.03h7.15l-1.875-1.875a.96.96 0 0 1-.3-.7q0-.4.325-.725a.93.93 0 0 1 .712-.287.98.98 0 0 1 .688.287l3.6 3.6q.15.15.212.325.063.175.063.375 0 .201-.062.375a.9.9 0 0 1-.213.325l-3.6 3.6q-.3.3-.712.288a.98.98 0 0 1-.688-.288 1.02 1.02 0 0 1-.312-.712.93.93 0 0 1 .287-.713l1.875-1.875H10a.97.97 0 0 1-.712-.287A.97.97 0 0 1 9 12.03m-6-7q0-.824.588-1.412A1.93 1.93 0 0 1 5 3.03h6q.424 0 .713.288.287.287.287.712t-.287.713A.97.97 0 0 1 11 5.03H5v14h6q.424 0 .713.288.287.287.287.712t-.287.713a.97.97 0 0 1-.713.287H5q-.824 0-1.412-.587A1.93 1.93 0 0 1 3 19.03z"
             />
           </svg>
-          Remove this device anyway
+          Sign out anyway
         </button>
       </div>
     </div>
@@ -162,7 +162,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is no backup on
   />
   <div
     aria-describedby="mx_Dialog_content"
-    aria-label="Remove this device"
+    aria-label="Sign out"
     class="mx_LogoutDialog mx_Dialog_fixedWidth"
     data-focus-lock-disabled="false"
     role="dialog"
@@ -207,7 +207,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is no backup on
         <p
           class="_typography _font-body-md-regular"
         >
-          This is your only device. If you remove it you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
+          This is your only device. If you sign out, you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
         </p>
         <a
           class="_typography _font-body-md-regular"
@@ -275,7 +275,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is no backup on
               d="M9 12.031q0-.424.288-.712A.97.97 0 0 1 10 11.03h7.15l-1.875-1.875a.96.96 0 0 1-.3-.7q0-.4.325-.725a.93.93 0 0 1 .712-.287.98.98 0 0 1 .688.287l3.6 3.6q.15.15.212.325.063.175.063.375 0 .201-.062.375a.9.9 0 0 1-.213.325l-3.6 3.6q-.3.3-.712.288a.98.98 0 0 1-.688-.288 1.02 1.02 0 0 1-.312-.712.93.93 0 0 1 .287-.713l1.875-1.875H10a.97.97 0 0 1-.712-.287A.97.97 0 0 1 9 12.03m-6-7q0-.824.588-1.412A1.93 1.93 0 0 1 5 3.03h6q.424 0 .713.288.287.287.287.712t-.287.713A.97.97 0 0 1 11 5.03H5v14h6q.424 0 .713.288.287.287.287.712t-.287.713a.97.97 0 0 1-.713.287H5q-.824 0-1.412-.587A1.93 1.93 0 0 1 3 19.03z"
             />
           </svg>
-          Remove this device anyway
+          Sign out anyway
         </button>
       </div>
     </div>
@@ -315,7 +315,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is no backup on
   />
   <div
     aria-describedby="mx_Dialog_content"
-    aria-label="Remove this device"
+    aria-label="Sign out"
     class="mx_LogoutDialog mx_Dialog_fixedWidth"
     data-focus-lock-disabled="false"
     role="dialog"
@@ -360,7 +360,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is no backup on
         <p
           class="_typography _font-body-md-regular"
         >
-          This is your only device. If you remove it you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
+          This is your only device. If you sign out, you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
         </p>
         <a
           class="_typography _font-body-md-regular"
@@ -428,7 +428,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is no backup on
               d="M9 12.031q0-.424.288-.712A.97.97 0 0 1 10 11.03h7.15l-1.875-1.875a.96.96 0 0 1-.3-.7q0-.4.325-.725a.93.93 0 0 1 .712-.287.98.98 0 0 1 .688.287l3.6 3.6q.15.15.212.325.063.175.063.375 0 .201-.062.375a.9.9 0 0 1-.213.325l-3.6 3.6q-.3.3-.712.288a.98.98 0 0 1-.688-.288 1.02 1.02 0 0 1-.312-.712.93.93 0 0 1 .287-.713l1.875-1.875H10a.97.97 0 0 1-.712-.287A.97.97 0 0 1 9 12.03m-6-7q0-.824.588-1.412A1.93 1.93 0 0 1 5 3.03h6q.424 0 .713.288.287.287.287.712t-.287.713A.97.97 0 0 1 11 5.03H5v14h6q.424 0 .713.288.287.287.287.712t-.287.713a.97.97 0 0 1-.713.287H5q-.824 0-1.412-.587A1.93 1.93 0 0 1 3 19.03z"
             />
           </svg>
-          Remove this device anyway
+          Sign out anyway
         </button>
       </div>
     </div>
@@ -462,7 +462,7 @@ exports[`LogoutDialog > Prompts user to set up recovery if there is no backup on
 exports[`LogoutDialog > generating a recovery key inline > confirms the new key is active once finished 1`] = `
 <div
   aria-describedby="mx_Dialog_content"
-  aria-label="Remove this device"
+  aria-label="Sign out"
   class="mx_LogoutDialog mx_Dialog_fixedWidth"
   data-focus-lock-disabled="false"
   role="dialog"
@@ -520,7 +520,7 @@ exports[`LogoutDialog > generating a recovery key inline > confirms the new key 
         role="button"
         tabindex="0"
       >
-        Continue to remove this device
+        Continue signing out
       </button>
       <button
         class="_button"
@@ -558,7 +558,7 @@ exports[`LogoutDialog > shows a regular dialog when crypto is disabled 1`] = `
         class="mx_Heading_h3 mx_Dialog_title"
         id="mx_BaseDialog_title"
       >
-        Are you sure you want to remove this device?
+        Are you sure you want to sign out?
       </h1>
     </div>
     <div
@@ -585,7 +585,7 @@ exports[`LogoutDialog > shows a regular dialog when crypto is disabled 1`] = `
           data-testid="dialog-primary-button"
           type="button"
         >
-          Remove this device
+          Sign out
         </button>
       </span>
     </div>
@@ -626,7 +626,7 @@ exports[`LogoutDialog > when this is the only device and backups and recovery ar
   />
   <div
     aria-describedby="mx_Dialog_content"
-    aria-label="Remove this device"
+    aria-label="Sign out"
     class="mx_LogoutDialog mx_Dialog_fixedWidth"
     data-focus-lock-disabled="false"
     role="dialog"
@@ -666,7 +666,7 @@ exports[`LogoutDialog > when this is the only device and backups and recovery ar
         <h2
           class="_typography _font-heading-sm-semibold"
         >
-          Make sure you have access to your recovery key before removing this device
+          Make sure you have access to your recovery key before signing out
         </h2>
       </div>
       <div
@@ -676,7 +676,7 @@ exports[`LogoutDialog > when this is the only device and backups and recovery ar
         <p
           class="_typography _font-body-md-regular"
         >
-          This is your only device. If you remove it you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
+          This is your only device. If you sign out, you'll need a recovery key in order to confirm your digital identity and restore your encrypted chats the next time you sign in.
         </p>
       </div>
       <div
@@ -701,7 +701,7 @@ exports[`LogoutDialog > when this is the only device and backups and recovery ar
               d="M7 21q-.824 0-1.412-.587A1.93 1.93 0 0 1 5 19V6a.97.97 0 0 1-.713-.287A.97.97 0 0 1 4 5q0-.424.287-.713A.97.97 0 0 1 5 4h4q0-.424.287-.712A.97.97 0 0 1 10 3h4q.424 0 .713.288Q15 3.575 15 4h4q.424 0 .712.287Q20 4.576 20 5t-.288.713A.97.97 0 0 1 19 6v13q0 .824-.587 1.413A1.93 1.93 0 0 1 17 21zM7 6v13h10V6zm2 10q0 .424.287.712Q9.576 17 10 17t.713-.288A.97.97 0 0 0 11 16V9a.97.97 0 0 0-.287-.713A.97.97 0 0 0 10 8a.97.97 0 0 0-.713.287A.97.97 0 0 0 9 9zm4 0q0 .424.287.712.288.288.713.288.424 0 .713-.288A.97.97 0 0 0 15 16V9a.97.97 0 0 0-.287-.713A.97.97 0 0 0 14 8a.97.97 0 0 0-.713.287A.97.97 0 0 0 13 9z"
             />
           </svg>
-          Continue to remove this device
+          Continue signing out
         </button>
         <button
           class="_button"

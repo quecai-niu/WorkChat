@@ -1,0 +1,25 @@
+# Code and examples only. Never check in deployment data or executable packages.
+/.local/
+/dist/
+/.venv/
+/deploy/windows-public.pem
+/node_modules/
+/.env
+.env.*
+!.env.example
+**/__pycache__/
+*.pyc
+.pytest_cache/
+*.dpapi
+*.age
+*.pfx
+*.p12
+*.exe
+*.key
+*.log
+*.blockmap
+*.delta
+/.vscode/
+/.idea/
+/homeserver.yaml
+/site.json

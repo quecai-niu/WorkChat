@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -36,9 +37,10 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
  * state, and the room would show an outdated name, topic or membership. Redactions are kept too,
  * as the expiry sweep in {@link RoomRetentionPolicy} already did.
  */
-function isRetainedUnder(ev: MatrixEvent, maxRetention: number | null): boolean {
-    if (!maxRetention || ev.isState() || ev.isRedaction()) return true;
-    return ev.getTs() > Date.now() - maxRetention;
+function isRetainedUnder(ev: MatrixEvent, maxRetention: number | null, clearedBefore: number): boolean {
+    if (ev.isState() || ev.isRedaction()) return true;
+    if (clearedBefore && ev.getTs() < clearedBefore) return false;
+    return !maxRetention || ev.getTs() > Date.now() - maxRetention;
 }
 
 /**
@@ -52,6 +54,7 @@ function isRetainedUnder(ev: MatrixEvent, maxRetention: number | null): boolean 
 export class RoomRetentionPolicy {
     // minRetention is not implemented.
     private maxRetention: number | null = null;
+    private clearedBefore = 0;
     private retentionTimeout?: ReturnType<typeof setTimeout>;
     private disposed = false;
     private readonly logger: Logger;
@@ -113,7 +116,7 @@ export class RoomRetentionPolicy {
      * always kept: only messages expire.
      */
     public shouldEventBeRetained(ev: MatrixEvent): boolean {
-        return isRetainedUnder(ev, this.maxRetention);
+        return isRetainedUnder(ev, this.maxRetention, this.clearedBefore);
     }
 
     private readonly handleRetentionUpdate = (): void => {
@@ -121,9 +124,15 @@ export class RoomRetentionPolicy {
 
         // First store the retention period we currently have.
         const previousMaxRetention = this.maxRetention;
+        const previousBoundary = this.clearedBefore;
 
         try {
-            this.maxRetention = this.computeMaxRetention(this.getRoomStatePolicy());
+            const policy = this.getRoomStatePolicy();
+            this.maxRetention = this.computeMaxRetention(policy);
+            const boundary = policy?.["com.company.before_ms"];
+            if (typeof boundary === "number" && Number.isSafeInteger(boundary)) {
+                this.clearedBefore = Math.max(this.clearedBefore, boundary);
+            }
         } catch (err) {
             this.logger.warn("Failed to recalculate retention policy", err);
             return;
@@ -149,7 +158,7 @@ export class RoomRetentionPolicy {
         }
 
         // Emit even if processing the timeline failed, so listeners agree with getMaxLifetime().
-        if (previousMaxRetention !== this.maxRetention) {
+        if (previousMaxRetention !== this.maxRetention || previousBoundary !== this.clearedBefore) {
             this.room.emit(RoomEvent.RetentionChanged, this.room, this.maxRetention);
         }
     };
@@ -260,11 +269,11 @@ export class RoomRetentionPolicy {
     }
 
     private processTimeline(): void {
-        if (this.disposed || !this.maxRetention) {
+        if (this.disposed || (!this.maxRetention && !this.clearedBefore)) {
             return; // No policy, skip.
         }
         this.logger.info(`Running processTimeline`);
-        const expireBefore = Date.now() - this.maxRetention;
+        const expireBefore = Math.max(this.clearedBefore, this.maxRetention ? Date.now() - this.maxRetention : 0);
         const events = this.getLoadedEvents().filter(
             (ev) => ev.getStateKey() === undefined && !ev.isRedacted() && ev.getType() !== "m.room.redaction",
         );
@@ -274,7 +283,7 @@ export class RoomRetentionPolicy {
             .filter((ev) => ev.getTs() >= expireBefore)
             .sort((a, b) => a.getTs() - b.getTs());
 
-        if (earliestExpiringEvent) {
+        if (earliestExpiringEvent && this.maxRetention) {
             const nextTs = earliestExpiringEvent.getTs() + this.maxRetention - Date.now();
             this.logger.info(`Next expiry scheduled for ${nextTs}`);
             this.scheduleTimelineCheck(nextTs);

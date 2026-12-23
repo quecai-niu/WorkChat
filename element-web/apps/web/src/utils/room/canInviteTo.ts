@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2023 The Matrix.org Foundation C.I.C.
 
@@ -11,6 +12,7 @@ import { KnownMembership } from "matrix-js-sdk/src/types";
 
 import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../settings/UIFeature";
+import { canReviewGroup, isManagedGroup } from "../../viewmodels/GroupInviteViewModel";
 
 /**
  * Can a user invite new members to the room
@@ -18,6 +20,7 @@ import { UIComponent } from "../../settings/UIFeature";
  * @returns whether the user can invite new members to the room
  */
 export function canInviteTo(room: Room): boolean {
+    if (isManagedGroup(room) && !canReviewGroup(room)) return false;
     const client = room.client;
     const canInvite =
         !!room.canInvite(client.getSafeUserId()) || !!(room.isSpaceRoom() && room.getJoinRule() === JoinRule.Public);

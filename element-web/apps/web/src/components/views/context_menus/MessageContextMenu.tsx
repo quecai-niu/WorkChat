@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015-2023 The Matrix.org Foundation C.I.C.
 Copyright 2021, 2022 Šimon Brandner <simon.bra.ag@gmail.com>
@@ -57,6 +58,7 @@ import { Action } from "../../../dispatcher/actions";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import { type ButtonEvent } from "../elements/AccessibleButton";
 import { getSelectedText } from "../../../utils/strings";
+import { markedSelection, withoutMark } from "../../../utils/messageMark";
 import ContextMenu, { toRightOf, type MenuProps } from "../../structures/ContextMenu";
 import ReactionPicker from "../emojipicker/ReactionPicker";
 import ViewSource from "../../structures/ViewSource";
@@ -316,12 +318,12 @@ export default class MessageContextMenu extends React.Component<IProps, IState> 
     };
 
     private onCopyClick = (): void => {
-        void copyPlainTextToClipboard(getSelectedText());
+        void copyPlainTextToClipboard(markedSelection() ?? getSelectedText());
         this.closeMenu();
     };
 
     private onQuoteClick = (): void => {
-        const selectedText = getSelectedText();
+        const selectedText = withoutMark(getSelectedText());
         if (selectedText) {
             // Format as markdown quote
             const quotedText = selectedText

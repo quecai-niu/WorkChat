@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024-2025 New Vector Ltd.
 Copyright 2017 Karl Glatz <karl@glatz.biz>
 Copyright 2017 OpenMarket Ltd
@@ -7,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { app, Tray, Menu, nativeImage } from "electron";
+import { app, type BrowserWindow, ipcMain, type IpcMainEvent, Tray, Menu, nativeImage } from "electron";
 import { v5 as uuidv5 } from "uuid";
 import { writeFile } from "node:fs/promises";
 import pngToIco from "png-to-ico";
@@ -22,6 +23,55 @@ import { getConfig } from "./config.js";
 const UUID_NAMESPACE = "9fc9c6a0-9ffe-45c9-9cd7-5639ae38b232";
 
 let trayIcon: Tray | null = null;
+let normalImage: Electron.NativeImage | undefined;
+
+/** One blink cycle per window, even when several rooms receive messages together. */
+export function watchUnreadMessages(window: BrowserWindow): void {
+    const blank = nativeImage.createFromBitmap(Buffer.alloc(16 * 16 * 4), { width: 16, height: 16 });
+    let timer: NodeJS.Timeout | undefined;
+    let unread = 0;
+
+    function stop(): void {
+        if (!timer) return;
+        clearInterval(timer);
+        timer = undefined;
+        if (!window.isDestroyed()) window.flashFrame(false);
+        if (normalImage) trayIcon?.setImage(normalImage);
+    }
+
+    function notify(event: IpcMainEvent): void {
+        if (event.sender !== window.webContents || timer || global.appQuitting) return;
+        // Windows can keep reporting focus on a minimized or tray-hidden window.
+        if (window.isVisible() && !window.isMinimized() && window.isFocused()) return;
+        window.flashFrame(true);
+        let visible = true;
+        timer = setInterval(() => {
+            visible = !visible;
+            if (normalImage) trayIcon?.setImage(visible ? normalImage : blank);
+        }, 580);
+    }
+
+    function badge(event: IpcMainEvent, count: number, _image?: Buffer, error?: boolean): void {
+        if (event.sender !== window.webContents || !Number.isSafeInteger(count) || count < 0) return;
+        if (count === 0) stop();
+        else if (!error && count > unread) notify(event);
+        unread = count;
+    }
+
+    ipcMain.on("setBadgeCount", badge);
+    ipcMain.on("loudNotification", notify);
+    window.on("focus", stop);
+    window.on("restore", stop);
+    window.webContents.on("did-finish-load", () => {
+        unread = 0;
+        stop();
+    });
+    window.once("closed", () => {
+        stop();
+        ipcMain.off("setBadgeCount", badge);
+        ipcMain.off("loudNotification", notify);
+    });
+}
 
 export function hasTray(): boolean {
     return trayIcon !== null;
@@ -31,6 +81,7 @@ export function destroy(): void {
     if (trayIcon) {
         trayIcon.destroy();
         trayIcon = null;
+        normalImage = undefined;
     }
 }
 
@@ -65,6 +116,12 @@ export async function create(): Promise<void> {
     trayIcon.setToolTip(getConfig().brand);
     initApplicationMenu();
     trayIcon.on("click", toggleWin);
+
+    // Keep the tray hit target stable while its image is transparent.
+    if (process.platform === "win32" && getConfig().company_chat) {
+        normalImage = defaultIcon;
+        return;
+    }
 
     // See also, badge.ts
     let lastFavicon: string | null = null;

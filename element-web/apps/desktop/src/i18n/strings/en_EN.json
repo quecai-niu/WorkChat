@@ -101,5 +101,21 @@
         "bring_all_to_front": "Bring All to Front",
         "label": "Window",
         "zoom": "Zoom"
+    },
+    "windows_update": {
+        "blocked": "Chat is paused",
+        "blocked_body": "You need to update to use this app. Update now or quit.",
+        "decline": "Decline update",
+        "download": "Downloading update. WorkChat will restart automatically.",
+        "failed": "Update could not be completed",
+        "failed_body": "Check the network connection and available disk space, then try again. Chat will stay paused.",
+        "install": "Install update",
+        "installing": "Updating WorkChat",
+        "installing_body": "WorkChat will reopen automatically when the update is installed.",
+        "ready": "Installing update. WorkChat will reopen automatically.",
+        "required": "Update required to continue",
+        "required_body": "Your administrator requires an update. This version can no longer send or receive messages.",
+        "retry": "Try again",
+        "version": "New version %(version)s"
     }
 }

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2020, 2021 The Matrix.org Foundation C.I.C.
 Copyright 2015, 2016 OpenMarket Ltd
@@ -504,6 +505,97 @@ $left-gutter: 64px;
        keep that override on the body component after its slot boundary. */
     .mx_EventTile .mx_EventTile_line .mx_ViewSourceEvent {
         font-size: $font-12px;
+    }
+}
+
+.mx_ManagedMessage {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.mx_ManagedMessage_area {
+    position: relative;
+    min-width: 5rem;
+    min-height: 1.5rem;
+    max-width: 100%;
+}
+
+.mx_ManagedMessage_body[aria-hidden="true"] {
+    /* Keep the original geometry for scroll anchoring, including images and quoted messages. */
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+.mx_ManagedMessage_mask {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: var(--cpd-space-2x);
+    background: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-secondary);
+    font-size: var(--cpd-font-size-body-sm);
+    user-select: none;
+    pointer-events: none;
+}
+
+.mx_ManagedMessage_body {
+    .mx_ViewerSpacing,
+    .mx_ViewerSpacingLatin {
+        --viewer-spacing: 0.14em;
+        letter-spacing: var(--viewer-spacing);
+    }
+
+    .mx_ViewerSpacingLatin {
+        --viewer-spacing: 0.065em;
+    }
+
+    .mx_ViewerSpacing_shift {
+        position: relative;
+        inset-inline-start: var(--viewer-spacing);
+    }
+}
+
+.mx_ManagedMessage_receipts {
+    font-size: var(--cpd-font-size-body-xs);
+    color: var(--cpd-color-text-secondary);
+    margin-block-start: var(--cpd-space-1x);
+    line-height: 1rem;
+    user-select: none;
+
+    summary {
+        cursor: pointer;
+        max-width: 20rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    summary:hover {
+        color: var(--cpd-color-text-action-accent);
+    }
+
+    ul {
+        list-style: none;
+        margin: var(--cpd-space-1x) 0 0;
+        padding: var(--cpd-space-2x);
+        max-height: 10rem;
+        max-width: 20rem;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        border-radius: var(--cpd-space-2x);
+        background: var(--cpd-color-bg-canvas-default);
+    }
+
+    li + li {
+        margin-block-start: var(--cpd-space-2x);
+    }
+
+    bdi {
+        font-variant-numeric: tabular-nums;
+        user-select: text;
     }
 }
 

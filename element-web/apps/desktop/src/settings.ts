@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2022-2024 New Vector Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -8,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import { ipcMain } from "electron";
 
 import * as tray from "./tray.js";
+import { getConfig } from "./config.js";
 import Store from "./store.js";
 import { AutoLaunch, type AutoLaunchState } from "./auto-launch.js";
 
@@ -78,12 +80,13 @@ const Settings: Record<string, Setting> = {
         // Unsupported on Linux https://www.electronjs.org/docs/latest/api/browser-window#winsetcontentprotectionenable-macos-windows
         // Broken on macOS https://github.com/electron/electron/issues/19880
         supported(): boolean {
-            return process.platform === "win32";
+            return process.platform === "win32" && !getConfig()?.company_chat;
         },
         async read(): Promise<any> {
             return Store.instance?.get("enableContentProtection");
         },
         async write(value: any): Promise<void> {
+            if (getConfig()?.company_chat) return;
             global.mainWindow?.setContentProtection(value);
             Store.instance?.set("enableContentProtection", value);
         },

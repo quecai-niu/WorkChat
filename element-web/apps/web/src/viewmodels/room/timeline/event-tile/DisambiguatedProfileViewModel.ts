@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -15,6 +16,7 @@ import { type MouseEvent } from "react";
 
 import { _t } from "../../../../languageHandler";
 import { getUserNameColorClass } from "../../../../utils/FormattingUtils";
+import { displayUsername, nickname } from "../../../../stores/Usernames";
 
 /**
  * Information about a member for disambiguation purposes.
@@ -87,8 +89,9 @@ export class DisambiguatedProfileViewModel
         const { member, fallbackName, colored, emphasizeDisplayName, withTooltip, userStatus } = props;
 
         // Compute display name
-        const displayName = member?.rawDisplayName || fallbackName;
         const mxid = member?.userId;
+        const name = member?.rawDisplayName || fallbackName;
+        const displayName = mxid ? nickname(mxid, name) : name;
 
         // Compute color class if coloring is enabled
         let colorClass: string | undefined;
@@ -103,14 +106,14 @@ export class DisambiguatedProfileViewModel
         if (mxid) {
             // Only show identifier if disambiguation is needed
             if (member?.disambiguate) {
-                displayIdentifier = mxid;
+                displayIdentifier = displayUsername(mxid);
             }
 
             // Compute tooltip title if enabled
             if (withTooltip) {
                 title = _t("timeline|disambiguated_profile", {
                     displayName,
-                    matrixId: mxid,
+                    matrixId: displayUsername(mxid),
                 });
             }
         }

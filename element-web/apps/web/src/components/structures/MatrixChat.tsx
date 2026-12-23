@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015-2024 The Matrix.org Foundation C.I.C.
 
@@ -89,6 +90,8 @@ import Spinner from "../views/elements/Spinner";
 import QuestionDialog from "../views/dialogs/QuestionDialog";
 import UserSettingsDialog from "../views/dialogs/UserSettingsDialog";
 import CreateRoomDialog from "../views/dialogs/CreateRoomDialog";
+import { isManagedGroup } from "../../viewmodels/GroupInviteViewModel";
+import { openGroupInvite } from "../views/dialogs/GroupInviteDialog";
 import IncomingSasDialog from "../views/dialogs/IncomingSasDialog";
 import CompleteSecurity from "./auth/CompleteSecurity";
 import Welcome from "../views/auth/Welcome";
@@ -1372,6 +1375,8 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
     }
 
     private async copyRoom(roomId: string): Promise<void> {
+        const room = MatrixClientPeg.safeGet().getRoom(roomId);
+        if (room && isManagedGroup(room)) return openGroupInvite(room);
         const roomLink = makeRoomPermalink(MatrixClientPeg.safeGet(), roomId);
         const success = await copyPlainTextToClipboard(roomLink);
         if (!success) {
@@ -1871,6 +1876,15 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             );
             dis.dispatch({ action: Action.ViewHomePage });
             return;
+        }
+
+        // Old sign-in links must not open a second login method on managed Windows clients.
+        if (
+            isLoggedOutOrGuest &&
+            this.props.config.company_chat_sso &&
+            (AUTH_SCREENS.includes(screen) || screen === "qr_login")
+        ) {
+            screen = "login";
         }
 
         if (screen === "register") {

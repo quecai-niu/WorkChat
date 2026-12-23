@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -69,7 +70,8 @@ export function loadConfig(localConfigPath: string | undefined): Promise<ConfigO
 
         try {
             // Load local config and use it to override values from the one baked with the build
-            const localConfig = loadLocalConfigFile(localConfigPath);
+            // A managed build gets its server and audit policy from the packaged configuration.
+            const localConfig = config.company_chat ? {} : loadLocalConfigFile(localConfigPath);
 
             // If the local config has a homeserver defined, don't use the homeserver from the build
             // config. This is to avoid a problem where Riot thinks there are multiple homeservers

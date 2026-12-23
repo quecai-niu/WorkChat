@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2019-2023 The Matrix.org Foundation C.I.C.
 
@@ -49,6 +50,8 @@ import {
     ThreepidMember,
 } from "../../../utils/direct-messages";
 import { InviteKind } from "./InviteDialogTypes";
+import { isManagedGroup } from "../../../viewmodels/GroupInviteViewModel";
+import { openGroupInvite } from "./GroupInviteDialog";
 import Modal from "../../../Modal";
 import dis from "../../../dispatcher/dispatcher";
 import { privateShouldBeEncrypted } from "../../../utils/rooms";
@@ -61,6 +64,7 @@ import { DMRoomTile } from "./invite/DMRoomTile.tsx";
 import { logErrorAndShowErrorDialog } from "../../../utils/ErrorUtils.tsx";
 import UnknownIdentityUsersWarningDialog from "./invite/UnknownIdentityUsersWarningDialog.tsx";
 import { AddressType, getAddressType } from "../../../UserAddress.ts";
+import { displayUsername, isUsername, nickname, searchPeople } from "../../../stores/Usernames";
 
 interface Result {
     userId: string;
@@ -90,7 +94,7 @@ class DMUserTile extends React.PureComponent<IDMUserTileProps> {
         const avatar = <SearchResultAvatar user={this.props.member} size={avatarSize} />;
 
         return (
-            <Pill label={this.props.member.name} onClick={this.onRemove}>
+            <Pill label={nickname(this.props.member.userId, this.props.member.name)} onClick={this.onRemove}>
                 {avatar}
             </Pill>
         );
@@ -358,6 +362,12 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
     }
 
     private convertFilter(): Member[] {
+        const numeric = this.numericTarget();
+        if (numeric && this.canInviteMore()) {
+            const targets = uniqBy([...this.state.targets, numeric.user], (t) => t.userId);
+            this.setState({ targets, filterText: "" });
+            return targets;
+        }
         // Check to see if there's anything to convert first
         if (!this.state.filterText || !this.state.filterText.includes("@")) return this.state.targets || [];
 
@@ -521,8 +531,7 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
 
     private updateSuggestions = debounce(
         async (term: string): Promise<void> => {
-            MatrixClientPeg.safeGet()
-                .searchUserDirectory({ term })
+            searchPeople(MatrixClientPeg.safeGet(), { term })
                 .then(async (r): Promise<void> => {
                     if (term !== this.state.filterText) {
                         // Discard the results - we were probably too slow on the server-side to make
@@ -554,7 +563,7 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
                         }
                     }
 
-                    if (this.unmounted) return;
+                    if (this.unmounted || term !== this.state.filterText) return;
                     this.setState({
                         serverResultsMixin: r.results.map((u) => ({
                             userId: u.user_id,
@@ -565,12 +574,13 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
                 .catch((e) => {
                     logger.error("Error searching user directory:");
                     logger.error(e);
-                    if (this.unmounted) return;
+                    if (this.unmounted || term !== this.state.filterText) return;
                     this.setState({ serverResultsMixin: [] }); // clear results because it's moderately fatal
                 });
 
             // Whenever we search the directory, also try to search the identity server. It's
             // all debounced the same anyways.
+            if (isUsername(term)) return;
             if (!this.state.canUseIdentityServer) {
                 // The user doesn't have an identity server set - warn them of that.
                 this.setState({ tryingIdentityServer: true });
@@ -847,8 +857,16 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
         // Do some simple filtering on the input before going much further. If we get no results, say so.
         if (this.state.filterText) {
             const filterBy = this.state.filterText.toLowerCase();
+            if (isUsername(filterBy)) {
+                const matches = (m: Result): boolean => displayUsername(m.userId) === filterBy;
+                sourceMembers = sourceMembers.filter(matches);
+                otherAdditionalMembers = otherAdditionalMembers.filter(matches);
+                priorityAdditionalMembers = [];
+            }
             sourceMembers = sourceMembers.filter(
-                (m) => m.user.name.toLowerCase().includes(filterBy) || m.userId.toLowerCase().includes(filterBy),
+                (m) =>
+                    m.user.name.toLowerCase().includes(filterBy) ||
+                    displayUsername(m.userId).toLowerCase().includes(filterBy),
             );
 
             if (sourceMembers.length === 0 && !hasAdditionalMembers) {
@@ -1074,8 +1092,14 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
         });
     }
 
+    private numericTarget(): Result | undefined {
+        const term = this.state.filterText;
+        if (!isUsername(term)) return undefined;
+        return this.state.serverResultsMixin.find((result) => displayUsername(result.userId) === term);
+    }
+
     private hasSelection(): boolean {
-        return this.state.targets.length > 0 || (!!this.state.filterText && this.state.filterText.includes("@"));
+        return this.state.targets.length > 0 || !!this.numericTarget() || this.state.filterText.includes("@");
     }
 
     /**
@@ -1086,14 +1110,20 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
         // If we're starting a DM, add a footer which showing our matrix.to link, for copying & pasting.
         let footer;
         if (this.props.kind === InviteKind.Dm) {
-            const link = makeUserPermalink(MatrixClientPeg.safeGet().getSafeUserId());
+            const id = MatrixClientPeg.safeGet().getSafeUserId();
+            const username = displayUsername(id);
+            const link = makeUserPermalink(id);
             footer = (
                 <div className="mx_InviteDialog_footer">
-                    <h3>{_t("invite|send_link_prompt")}</h3>
-                    <CopyableText getTextToCopy={() => makeUserPermalink(MatrixClientPeg.safeGet().getSafeUserId())}>
-                        <a className="mx_InviteDialog_footer_link" href={link} onClick={this.onLinkClick}>
-                            {link}
-                        </a>
+                    <h3>{isUsername(username) ? _t("settings|general|username") : _t("invite|send_link_prompt")}</h3>
+                    <CopyableText getTextToCopy={() => (isUsername(username) ? username : link)}>
+                        {isUsername(username) ? (
+                            username
+                        ) : (
+                            <a className="mx_InviteDialog_footer_link" href={link} onClick={this.onLinkClick}>
+                                {link}
+                            </a>
+                        )}
                     </CopyableText>
                 </div>
             );
@@ -1194,7 +1224,7 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
                         userId: () => {
                             return (
                                 <a href={makeUserPermalink(userId)} rel="noreferrer noopener" target="_blank">
-                                    {userId}
+                                    {displayUsername(userId)}
                                 </a>
                             );
                         },
@@ -1208,7 +1238,7 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
                         userId: () => {
                             return (
                                 <a href={makeUserPermalink(userId)} rel="noreferrer noopener" target="_blank">
-                                    {userId}
+                                    {displayUsername(userId)}
                                 </a>
                             );
                         },
@@ -1248,14 +1278,25 @@ export default class InviteDialog extends React.PureComponent<Props, IInviteDial
                             rel="noreferrer noopener"
                             target="_blank"
                         >
-                            {userId}
+                            {displayUsername(userId)}
                         </a>
                     ),
-                    a: (sub) => (
-                        <a href={makeRoomPermalink(cli, roomId)} rel="noreferrer noopener" target="_blank">
-                            {sub}
-                        </a>
-                    ),
+                    a: (sub) =>
+                        room && isManagedGroup(room) ? (
+                            <AccessibleButton
+                                kind="link_inline"
+                                onClick={() => {
+                                    this.props.onFinished(false);
+                                    openGroupInvite(room);
+                                }}
+                            >
+                                {sub}
+                            </AccessibleButton>
+                        ) : (
+                            <a href={makeRoomPermalink(cli, roomId)} rel="noreferrer noopener" target="_blank">
+                                {sub}
+                            </a>
+                        ),
                 },
             );
 

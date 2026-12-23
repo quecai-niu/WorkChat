@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024-2025 New Vector Ltd.
 Copyright 2022 Šimon Brandner <simon.bra.ag@gmail.com>
 Copyright 2018-2021 New Vector Ltd
@@ -441,7 +442,8 @@ export default class ElectronPlatform extends BasePlatform {
     }
 
     public getEventIndexingManager(): BaseEventIndexManager | null {
-        return this.eventIndexManager;
+        // Managed rooms search the server, which enforces each room's current clearing policy.
+        return SdkConfig.get("company_chat") ? null : this.eventIndexManager;
     }
 
     public async setLanguage(preferredLangs: string[]): Promise<any> {
@@ -509,6 +511,11 @@ export default class ElectronPlatform extends BasePlatform {
     }
 
     public getSSOCallbackUrl(fragmentAfterLogin?: string): URL {
+        if (SdkConfig.get("company_chat")) {
+            const callback = new URL(`${this.protocol}://vector/webapp/`);
+            callback.searchParams.set(SSO_ID_KEY, this.sessionId);
+            return callback;
+        }
         const url = super.getSSOCallbackUrl(fragmentAfterLogin);
         url.protocol = "element";
         url.searchParams.set(SSO_ID_KEY, this.sessionId);

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024-2025 New Vector Ltd.
 Copyright 2022 The Matrix.org Foundation C.I.C.
 
@@ -24,6 +25,7 @@ import { UPDATE_EVENT } from "../../stores/AsyncStore";
 import Modal from "../../Modal";
 import DesktopCapturerSourcePicker from "../../components/views/elements/DesktopCapturerSourcePicker";
 import ElectronPlatform from "./ElectronPlatform";
+import SdkConfig from "../../SdkConfig";
 import ToastStore from "../../stores/ToastStore.ts";
 import * as WidgetMediaPermissions from "../../widgets/WidgetMediaPermissions";
 
@@ -84,6 +86,31 @@ describe("ElectronPlatform", () => {
     it("should load config", async () => {
         const platform = tearDownAfterTest(new ElectronPlatform());
         await expect(platform.getConfig()).resolves.toEqual({ _config: true });
+    });
+
+    it("does not create a persistent search index for managed rooms", () => {
+        const platform = tearDownAfterTest(new ElectronPlatform());
+        expect(platform.getEventIndexingManager()).not.toBeNull();
+        SdkConfig.put({ company_chat: true });
+        try {
+            expect(platform.getEventIndexingManager()).toBeNull();
+        } finally {
+            SdkConfig.put({});
+        }
+    });
+
+    it("returns a dedicated chat callback without unrelated query or fragment data", async () => {
+        SdkConfig.put({ company_chat: true });
+        try {
+            initialiseValues.mockReturnValueOnce({ ...initialiseValues(), protocol: "org.company.workchat" });
+            const platform = tearDownAfterTest(new ElectronPlatform());
+            await platform.getConfig();
+            expect(platform.getSSOCallbackUrl("#/room").href).toBe(
+                "org.company.workchat://vector/webapp/?element-desktop-ssoid=session-id",
+            );
+        } finally {
+            SdkConfig.put({});
+        }
     });
 
     it("should return oidc client state as expected", async () => {

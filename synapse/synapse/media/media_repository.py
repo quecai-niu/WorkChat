@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -497,6 +498,18 @@ class MediaRepository:
             ``None``. If ``None``, then no further processing is necessary as
             this function will send the necessary JSON response.
         """
+        if self.hs.config.retention.managed_history:
+            # Shared by original downloads and thumbnail lookups. Check
+            # before serving a cached response or generating a thumbnail.
+            hidden = await self.store.db_pool.execute(
+                "managed_media_visibility",
+                "SELECT company.hidden_media(?)",
+                media_id,
+            )
+            if hidden[0][0]:
+                respond_404(request)
+                return None
+
         wait_until = self.clock.time_msec() + max_timeout_ms
         while True:
             # Get the info for the media

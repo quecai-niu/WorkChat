@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015-2022 The Matrix.org Foundation C.I.C.
 
@@ -58,6 +59,8 @@ import { type SwitchSpacePayload } from "../../dispatcher/payloads/SwitchSpacePa
 import LeftPanelLiveShareWarning from "../views/beacon/LeftPanelLiveShareWarning";
 import HomePage from "./HomePage";
 import { PipContainer } from "./PipContainer";
+import { ManagedScreen } from "./ManagedScreen";
+import SdkConfig from "../../SdkConfig";
 import { monitorSyncedPushRules } from "../../utils/pushRules/monitorSyncedPushRules";
 import { MatrixClientContextProvider } from "./MatrixClientContextProvider";
 import { Landmark, LandmarkNavigation } from "../../accessibility/LandmarkNavigation";
@@ -724,7 +727,7 @@ class LoggedInView extends React.Component<IProps, IState> {
             );
         }
 
-        return (
+        const view = (
             <MatrixClientContextProvider client={this._matrixClient}>
                 <div
                     onPaste={this.onPaste}
@@ -739,6 +742,12 @@ class LoggedInView extends React.Component<IProps, IState> {
                 <NonUrgentToastContainer />
                 {audioFeedArraysForCalls}
             </MatrixClientContextProvider>
+        );
+        if (!SdkConfig.get("company_chat")) return view;
+        return (
+            <ManagedScreen key={this._matrixClient.getSafeUserId()} client={this._matrixClient}>
+                {view}
+            </ManagedScreen>
         );
     }
 }

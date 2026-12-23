@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>屏幕标记实测</title>
+<style>
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: #f1f4f7; color: #192836; font: 15px/1.65 "Microsoft YaHei UI", sans-serif }
+main, header > div { width: min(1400px, 94%); margin: auto }
+header { background: #fff; border-bottom: 1px solid #dce3e9 }
+header > div, .row { display: flex; align-items: center; gap: 10px }
+header > div { min-height: 72px }
+header strong { font-size: 19px; letter-spacing: .03em; margin-right: 16px }
+.symbol { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 9px; background: #0a645c }
+.symbol:after { content: ""; width: 13px; height: 13px; border: 2px dashed white; border-radius: 50% }
+.sub { font-size: 13px; color: #5d6f7f; margin-left: auto }
+button { cursor: pointer; color: #314555; background: white; font: inherit; border: 1px solid #ccd7df; border-radius: 8px; padding: 8px 14px }
+button:hover { background: #f0f6f6 }
+button:focus-visible { outline: 3px solid #50a9dd; outline-offset: 2px }
+button[aria-pressed=true], .primary { color: white; background: #08695e; border-color: #08695e }
+button:disabled { opacity: .46; cursor: default }
+main { padding: 30px 0 }
+h1 { font-size: 26px; font-weight: 650; margin: 0 0 5px }
+h2 { font-size: 18px; margin: 0 0 14px }
+p { margin: 0 0 16px; color: #5d6f7f }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 30px; align-items: start; margin-top: 26px }
+.sample { padding: 10px; background: #182937; border-radius: 6px; box-shadow: 0 12px 34px #203c5112 }
+#frame { aspect-ratio: 8/5; position: relative; background: #fff; color: #1d2936; container-type: inline-size; overflow: hidden; user-select: none }
+#frame.dark { background: #1c2028; color: #e6ebf1 }
+#signal { pointer-events: none; position: absolute; inset: 0; background: url("data:image/png;base64,__TEST_TEXTURE__") 0 0 / var(--period) repeat }
+.chat { padding: 2.4cqw 4cqw 0; font-size: 2.05cqw }
+.title { padding-bottom: 1.7cqw; border-bottom: 1px solid #90a1ae40; display: flex; gap: 1.7cqw; align-items: center }
+.title b { font-size: 2.35cqw }
+.title span, time { font-size: 1.55cqw; opacity: .63; font-weight: 400 }
+.line { display: flex; gap: 1.8cqw; align-items: start; margin: 3cqw 0 }
+.face { border-radius: 50%; display: grid; place-items: center; width: 5.6cqw; height: 5.6cqw; font-size: 2.2cqw; font-weight: 700; color: #126369; background: #d6eff0 }
+.line:nth-of-type(odd) .face { color: #754e25; background: #f4e5d2 }
+.line b { display: block; margin-bottom: .3cqw; font-size: 1.8cqw }
+time { margin-left: 1.2cqw }
+aside { background: #fff; padding: 22px; border-radius: 12px; border: 1px solid #dce3e9 }
+ol { padding-left: 21px; margin: 0 }
+li { margin: 0 0 14px; padding-left: 2px }
+li::marker { color: #08695e; font-weight: 700 }
+.controls { justify-content: space-between; margin-top: 16px; flex-wrap: wrap }
+#blind .row { margin-bottom: 14px }
+#blind .row button { flex: 1 }
+#meter { width: 100%; accent-color: #08695e; height: 10px; margin-bottom: 10px }
+#score { font-size: 23px; color: #08695e; margin-bottom: 12px; font-weight: 650 }
+.note { border-top: 1px solid #e4ebef; font-size: 13px; padding-top: 14px; margin: 18px 0 0 }
+summary { cursor: pointer; color: #08695e; font-weight: 600 }
+@media(max-width: 990px) { .layout { grid-template-columns: 1fr } header > div { flex-wrap: wrap; padding: 12px 0 } }
+</style>
+</head>
+<body>
+<header><div>
+    <span class="symbol"></span><strong>屏幕标记实测</strong>
+    <button id="cameraTab" aria-pressed="true">手机拍屏</button>
+    <button id="blindTab" aria-pressed="false">肉眼盲测</button>
+    <span class="sub">离线运行 · 不上传数据</span>
+</div></header>
+<main>
+    <h1 id="heading">用手机拍下聊天样例</h1>
+    <p id="tip">可拍一部分聊天区域，也可以斜拍。保留几条消息和周围的空白，避开反光。试试浅色和深色。</p>
+    <div class="layout">
+        <section>
+            <div class="sample">
+                <div id="frame">
+                    <div class="chat">
+                        <div class="title"><b>设计小组</b><span>2 位成员</span></div>
+                        <div class="line"><div class="face">林</div><div><b>林之夏<time>09:12</time></b>下午三点一起看看新样品吧，会议室我订好了。</div></div>
+                        <div class="line"><div class="face">乔</div><div><b>乔远<time>09:14</time></b>好，我会把上周的测试记录也带上。</div></div>
+                        <div class="line"><div class="face">林</div><div><b>林之夏<time>09:15</time></b>还有两种面料，放在窗边看颜色更准一些。</div></div>
+                        <div class="line"><div class="face">乔</div><div><b>乔远<time>09:16</time></b>没问题，下午见。</div></div>
+                    </div>
+                    <div id="signal" aria-hidden="true"></div>
+                </div>
+            </div>
+            <div class="row controls">
+                <div class="row"><button id="light" aria-pressed="true">浅色</button><button id="dark" aria-pressed="false">深色</button></div>
+                <span class="sub">示例内容为虚构对话 · 使用本机实验账号标记</span>
+            </div>
+        </section>
+        <aside>
+            <section id="camera">
+                <h2>怎样核对识别结果</h2>
+                <ol>
+                    <li>用手机拍下左侧样例。可对比手机原图和微信传输后的照片。</li>
+                    <li>打开本机实验版归档管理，以测试管理员登录，进入“拍屏识别”。</li>
+                    <li>选择照片，点击“开始识别”。程序会自动定位，不用手动选择四角。</li>
+                </ol>
+                <details class="note">
+                    <summary>识别完成后核对账号</summary>
+                    本机样例应匹配 <b>@bob:lab.test</b>。此页使用实验密钥，正式站无法核对。过曝、模糊或只拍到极小区域时可能无法识别。
+                </details>
+            </section>
+            <section id="blind" hidden>
+                <h2 id="round"></h2>
+                <progress max="12" id="meter" value="0"></progress>
+                <div id="compare">
+                    <p>两张样例只有一张含标记。以日常阅读距离轮流查看 A 和 B，判断哪张有标记。无法分辨时任选一张。</p>
+                    <div class="row"><button id="viewA">查看 A</button><button id="viewB">查看 B</button></div>
+                    <div class="row"><button id="chooseA">选择 A</button><button id="chooseB">选择 B</button></div>
+                </div>
+                <div id="score" aria-live="polite"></div>
+                <button id="restart">重新开始</button>
+                <p class="note">每轮随机换位。完成 12 轮后显示成绩。结果只适用于当前显示器、亮度和观看距离，不能据此保证所有人都看不见。</p>
+            </section>
+        </aside>
+    </div>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function updatePeriod() {
+    const period = Math.min(__TEST_PERIOD__, Math.max(256, Math.round(384 / devicePixelRatio)));
+    $("signal").style.setProperty("--period", period + "px");
+}
+window.addEventListener("resize", updatePeriod);
+updatePeriod();
+const pressed = (id, active) => $(id).setAttribute("aria-pressed", String(active));
+const heading = $("heading").textContent;
+const tip = $("tip").textContent;
+let completed, correct, marked, seen;
+
+function mode(blind) {
+    $("camera").hidden = blind;
+    $("blind").hidden = !blind;
+    pressed("cameraTab", !blind);
+    pressed("blindTab", blind);
+    $("heading").textContent = blind ? "哪一张含有屏幕标记？" : heading;
+    $("tip").textContent = blind ? "先选定屏幕亮度和界面颜色。切换颜色将重新开始盲测。" : tip;
+    if (blind) start();
+    else $("signal").hidden = false;
+}
+function theme(dark) {
+    pressed("light", !dark);
+    pressed("dark", dark);
+    if ($("frame").classList.contains("dark") === dark) return;
+    $("frame").classList.toggle("dark", dark);
+    if (!$("blind").hidden) start();
+}
+function view(side) {
+    seen.add(side);
+    pressed("viewA", side === "A");
+    pressed("viewB", side === "B");
+    $("signal").hidden = side !== marked;
+    $("chooseA").disabled = $("chooseB").disabled = seen.size < 2;
+}
+function next() {
+    $("meter").value = completed;
+    if (completed === 12) {
+        $("round").textContent = "盲测完成";
+        $("compare").hidden = true;
+        $("score").textContent = "答对 " + correct + " / 12";
+        $("signal").hidden = false;
+        return;
+    }
+    marked = crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? "A" : "B";
+    seen = new Set();
+    $("round").textContent = "第 " + (completed + 1) + " 轮，共 12 轮";
+    view("A");
+}
+function start() {
+    completed = correct = 0;
+    $("compare").hidden = false;
+    $("score").textContent = "";
+    next();
+}
+for (const side of ["A", "B"]) {
+    $("view" + side).onclick = () => view(side);
+    $("choose" + side).onclick = () => {
+        if (completed >= 12 || seen.size !== 2) return;
+        if (side === marked) correct++;
+        completed++;
+        next();
+    };
+}
+$("light").onclick = () => theme(false);
+$("dark").onclick = () => theme(true);
+$("cameraTab").onclick = () => mode(false);
+$("blindTab").onclick = () => mode(true);
+$("restart").onclick = start;
+</script>
+</body>
+</html>

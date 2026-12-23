@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -56,6 +57,19 @@ describe("loadConfig", () => {
         expect(config.brand).toBe("Element");
         expect(config.web_base_url).toBe("https://chat.org.com");
         expect(config.default_hs_url).toBe("https://matrix.org.com");
+    });
+
+    it("keeps the packaged server and screen policy for managed clients", async () => {
+        vol.fromJSON(
+            {
+                "../webapp.asar/config.json": JSON.stringify({ company_chat: true, default_hs_url: "https://chat.test" }),
+                "/home/config.json": JSON.stringify({ company_chat: false, default_hs_url: "https://other.test" }),
+            },
+            __dirname,
+        );
+        const config = await loadConfig("/home/config.json");
+        expect(config.company_chat).toBe(true);
+        expect(config.default_hs_url).toBe("https://chat.test");
     });
 
     it("should read localConfigPath if exists", async () => {

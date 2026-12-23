@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 Copyright 2024 New Vector Ltd.
 Copyright 2017-2021 The Matrix.org Foundation C.I.C.
@@ -22,6 +23,7 @@ import { logger } from "matrix-js-sdk/src/logger";
 
 import indexeddbWorkerFactory from "../workers/indexeddbWorkerFactory";
 import SettingsStore from "../settings/SettingsStore";
+import SdkConfig from "../SdkConfig";
 import { crossSigningCallbacks } from "../SecurityManager";
 import IdentityAuthClient from "../IdentityAuthClient";
 import { _t } from "../languageHandler";
@@ -145,7 +147,7 @@ export function createClientWithCreds(creds: IMatrixClientCreds, oauthClientId?:
         cryptoCallbacks: { ...crossSigningCallbacks },
         // MSC4362; we removed support for this feature due to lack of progress
         enableEncryptedStateEvents: false,
-        unstableMSC1763Retention: SettingsStore.getValue("feature_retention"),
+        unstableMSC1763Retention: SdkConfig.get("company_chat") || SettingsStore.getValue("feature_retention"),
         roomNameGenerator,
     };
 
@@ -177,7 +179,10 @@ export function createMatrixClient(opts: ICreateClientOpts): MatrixClient {
         useAuthorizationHeader: true,
     };
 
-    if (indexedDB && localStorage) {
+    // Managed timelines must be reloaded from the server after a restart.
+    if (SdkConfig.get("company_chat")) {
+        storeOpts.store = new MemoryStore();
+    } else if (indexedDB && localStorage) {
         storeOpts.store = new IndexedDBStore({
             indexedDB: indexedDB,
             dbName: "riot-web-sync",

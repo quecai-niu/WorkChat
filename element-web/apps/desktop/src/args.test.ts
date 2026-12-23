@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -8,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 import { expect, describe, it, beforeEach, vi } from "vitest";
 import { fs as memfs, vol } from "memfs";
 import { app } from "electron";
+import path from "node:path";
 
 import { type Args, getArgs, getArgsForProtocolRegistration } from "./args.js";
 import type ProtocolHandler from "./protocol.js";
@@ -97,6 +99,13 @@ describe("getArgs", () => {
         } as unknown as ProtocolHandler;
         return getArgs(mockProtocolHandler);
     }
+
+    it("keeps an invitation following --hidden as a positional URL", () => {
+        const link = "workchat://join/" + "t".repeat(32);
+        const args = run("--no-update", "--hidden", link);
+        expect(args.hidden).toBe(true);
+        expect(args.positional).toContain(link);
+    });
 
     it("should handle '--help'", () => {
         const args = run("--help");
@@ -268,7 +277,7 @@ describe("getArgs", () => {
 
             const args = run();
             expect(args).toEqual({
-                userDataPath: "/Users/name/Library/Application Support/Riot",
+                userDataPath: path.normalize("/Users/name/Library/Application Support/Riot"),
                 devtools: false,
                 update: true,
                 hidden: false,

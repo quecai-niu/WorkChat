@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2022 The Matrix.org Foundation C.I.C.
 
@@ -9,6 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import { useCallback, useState } from "react";
 
 import { MatrixClientPeg } from "../MatrixClientPeg";
+import { searchPeople } from "../stores/Usernames";
 import { DirectoryMember } from "../utils/direct-messages";
 import { useLatestResult } from "./useLatestResult";
 
@@ -41,7 +43,7 @@ export const useUserDirectory = (): {
 
             try {
                 setLoading(true);
-                const { results } = await MatrixClientPeg.safeGet().searchUserDirectory(opts);
+                const { results } = await searchPeople(MatrixClientPeg.safeGet(), opts);
                 updateResult(
                     opts,
                     results.map((user) => new DirectoryMember(user)),

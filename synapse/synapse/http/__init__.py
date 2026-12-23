@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -36,11 +37,13 @@ class RequestTimedOutError(SynapseError):
 
 ACCESS_TOKEN_RE = re.compile(r"(\?.*access(_|%5[Ff])token=)[^&]*(.*)$")
 CLIENT_SECRET_RE = re.compile(r"(\?.*client(_|%5[Ff])secret=)[^&]*(.*)$")
+SSO_TICKET_RE = re.compile(r"([?&](?:ticket|loginToken)=)[^&#]*", re.IGNORECASE)
 
 
 def redact_uri(uri: str) -> str:
     """Strips sensitive information from the uri replaces with <redacted>"""
     uri = ACCESS_TOKEN_RE.sub(r"\1<redacted>\3", uri)
+    uri = SSO_TICKET_RE.sub(r"\1<redacted>", uri)
     return CLIENT_SECRET_RE.sub(r"\1<redacted>\3", uri)
 
 

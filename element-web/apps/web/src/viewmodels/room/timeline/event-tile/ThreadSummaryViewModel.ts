@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2026 Element Creations Ltd.
  * Copyright 2024 New Vector Ltd.
  * Copyright 2022 The Matrix.org Foundation C.I.C.
@@ -40,6 +41,7 @@ import { determineUnreadState } from "../../../../RoomNotifs";
 import { notificationLevelToIndicator } from "../../../../utils/notifications";
 import { mediaFromMxc } from "../../../../customisations/Media";
 import { TimelineRenderingType } from "../../../../contexts/RoomContext";
+import SdkConfig from "../../../../SdkConfig";
 import { keepIfSame } from "../../../../utils/keepIfSame";
 import {
     EventPreviewContentCache,
@@ -227,7 +229,12 @@ export class ThreadMessagePreviewViewModel
 
     private async updateFromThread(): Promise<void> {
         const requestId = ++this.previewRequestId;
-        const lastReply = this.props.thread.replyToEvent ?? undefined;
+        // In the chat window the summary may expose an unopened reply outside its protected bubble.
+        const hideReply =
+            SdkConfig.get("company_chat") &&
+            this.props.timelineRenderingType !== TimelineRenderingType.Notification &&
+            this.props.timelineRenderingType !== TimelineRenderingType.ThreadsList;
+        const lastReply = hideReply ? undefined : (this.props.thread.replyToEvent ?? undefined);
         this.eventContentListener.setEvent(lastReply, this.onEventContentChanged, this.props.thread.room);
         this.setupMemberListener(lastReply);
 

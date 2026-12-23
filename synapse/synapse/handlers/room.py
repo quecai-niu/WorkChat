@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -1742,6 +1743,10 @@ class RoomCreationHandler:
             # apply those. Supplied room override wins over server config.
             if power_level_content_override:
                 power_level_content.update(power_level_content_override)
+            if self.config.retention.managed_history:
+                # Only change the shared timer permission. Other moderation
+                # and room management permissions must remain unchanged.
+                power_level_content["events"][EventTypes.Retention] = 0
             pl_event, pl_context = await create_event(
                 EventTypes.PowerLevels,
                 power_level_content,

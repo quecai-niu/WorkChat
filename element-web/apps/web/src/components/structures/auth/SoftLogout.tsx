@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2019-2022 The Matrix.org Foundation C.I.C.
 
@@ -27,6 +28,8 @@ import Spinner from "../../views/elements/Spinner";
 import AuthHeader from "../../views/auth/AuthHeader";
 import AuthBody from "../../views/auth/AuthBody";
 import { type URLParams } from "../../../vector/url_utils.ts";
+import SdkConfig from "../../../SdkConfig";
+import { ManagedSignIn } from "./ManagedLogin";
 
 enum LoginView {
     Loading,
@@ -101,6 +104,11 @@ export default class SoftLogout extends React.Component<IProps, IState> {
             if (loggedIn) return;
         }
 
+        if (SdkConfig.get("company_chat_sso")) {
+            await this.loadManagedFlows();
+            return;
+        }
+
         // Note: we don't use the existing Login class because it is heavily flow-based. We don't
         // care about login flows here, unless it is the single flow we support.
         const client = MatrixClientPeg.safeGet();
@@ -112,6 +120,16 @@ export default class SoftLogout extends React.Component<IProps, IState> {
         const chosenView = isSocialSignOn ? LoginView.PasswordWithSocialSignOn : firstView;
         this.setState({ flows, loginView: chosenView });
     }
+
+    private loadManagedFlows = async (): Promise<void> => {
+        this.setState({ loginView: LoginView.Loading });
+        try {
+            const { flows } = await MatrixClientPeg.safeGet().loginFlows();
+            this.setState({ loginView: LoginView.SSO, flows });
+        } catch {
+            this.setState({ loginView: LoginView.Unsupported, flows: [] });
+        }
+    };
 
     private onPasswordChange = (ev: ChangeEvent<HTMLInputElement>): void => {
         this.setState({ password: ev.target.value });
@@ -292,6 +310,25 @@ export default class SoftLogout extends React.Component<IProps, IState> {
     }
 
     public render(): React.ReactNode {
+        const provider = SdkConfig.get("company_chat_sso");
+        if (provider) {
+            return (
+                <ManagedSignIn
+                    provider={provider}
+                    flows={this.state.flows}
+                    client={MatrixClientPeg.get() ?? undefined}
+                    fragmentAfterLogin={this.props.fragmentAfterLogin}
+                    busy={this.state.busy || this.state.loginView === LoginView.Loading}
+                    onRetry={this.loadManagedFlows}
+                >
+                    <p>{_t("auth|soft_logout_warning")}</p>
+                    <AccessibleButton onClick={this.onClearAll} kind="danger">
+                        {_t("auth|soft_logout|clear_data_button")}
+                    </AccessibleButton>
+                </ManagedSignIn>
+            );
+        }
+
         return (
             <AuthPage>
                 <AuthHeader />

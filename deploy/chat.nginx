@@ -1,0 +1,71 @@
+# 本文件由配置工具填入站点名、证书和应用目录。
+server {
+    listen __LISTEN__ ssl;
+    server_name __HOST__;
+    ssl_certificate __CHAIN__;
+    ssl_certificate_key __PRIVATE_KEY__;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    client_max_body_size 64m;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_http_version 1.1;
+    proxy_read_timeout 180s;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Connection "";
+    # 不将带参数的 URL、令牌、照片或消息内容写入访问日志。
+    access_log off;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "private, no-store" always;
+
+    location = /.well-known/matrix/client {
+        default_type application/json;
+        add_header Access-Control-Allow-Origin "*" always;
+        return 200 '{"m.homeserver":{"base_url":"__BASE_URL__"},"io.element.e2ee":{"force_disable":true,"default":false}}';
+    }
+    location ^~ /join/ {
+        root __ADMIN__;
+        try_files $uri /join/index.html;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
+        add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header Cache-Control "private, no-store" always;
+    }
+    location /admin/ {
+        alias __ADMIN__/;
+        index index.html;
+    }
+    location ~ ^/updates/windows/(WorkChat-[0-9]+[.][0-9]+[.][0-9]+-x64[.](exe|delta|json))$ {
+        alias /opt/workchat/updates/$1;
+        default_type application/octet-stream;
+    }
+    location = /_workchat_version {
+        internal;
+        if ($request_uri ~ "^/_matrix/client/(versions|v3/(login|logout))(/|[?]|$)") { return 204; }
+        proxy_pass_request_body off;
+        proxy_pass_request_headers off;
+        proxy_set_header Content-Length "";
+        proxy_set_header User-Agent $http_user_agent;
+        proxy_pass http://127.0.0.1:__PORT__/_synapse/client/company/version-check;
+    }
+    location = /_synapse/client/company/windows { proxy_pass http://127.0.0.1:__PORT__; }
+    location = /_synapse/client/company/archive { proxy_pass http://127.0.0.1:__PORT__; }
+    location = /_synapse/client/company/invite-preview {
+        client_max_body_size 2k;
+        proxy_pass http://127.0.0.1:__PORT__;
+    }
+    location ~ ^/(_matrix/(client|media)/|_synapse/client/company/(mark|history|capture|groups)$) {
+        auth_request /_workchat_version;
+        proxy_pass http://127.0.0.1:__PORT__;
+    }
+    location / { return 404; }
+}

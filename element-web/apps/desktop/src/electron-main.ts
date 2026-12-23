@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2018-2025 New Vector Ltd.
 Copyright 2017-2019 Michael Telatynski <7t3chguy@gmail.com>
 Copyright 2016 Aviral Dasgupta
@@ -26,6 +27,7 @@ import {
 } from "electron";
 import * as Sentry from "@sentry/electron/main";
 import path from "node:path";
+import { X509Certificate } from "node:crypto";
 import windowStateKeeper from "electron-window-state";
 import { URL, fileURLToPath } from "node:url";
 
@@ -39,6 +41,7 @@ import Store from "./store.js";
 import { buildMenuTemplate } from "./vectormenu.js";
 import webContentsHandler from "./webcontents-handler.js";
 import * as updater from "./updater.js";
+import { WorkChatUpdater } from "./workchat-updater.js";
 import ProtocolHandler from "./protocol.js";
 import { _t, AppLocalization } from "./language-helper.js";
 import { setDisplayMediaCallback } from "./displayMediaCallback.js";
@@ -183,6 +186,28 @@ app.on("ready", async () => {
         return;
     }
 
+    if (config.company_chat && buildConfig.appId === "org.company.workchatlab") {
+        // The lab uses a private, self-signed certificate. Pin the exact certificate
+        // from the packaged metadata without adding a CA to the Windows trust store.
+        session.defaultSession.setCertificateVerifyProc(({ hostname, certificate }, callback) => {
+            if (hostname !== "127.0.0.1") return callback(-3);
+            let valid = false;
+            try {
+                const cert = new X509Certificate(certificate.data);
+                const now = Date.now();
+                valid =
+                    cert.fingerprint256 === buildConfig.labCertificateSha256 &&
+                    cert.checkIP(hostname) === hostname &&
+                    Date.parse(cert.validFrom) <= now &&
+                    now <= Date.parse(cert.validTo) &&
+                    cert.verify(cert.publicKey);
+            } catch {
+                valid = false;
+            }
+            callback(valid ? 0 : -2);
+        });
+    }
+
     if (args.devtools) {
         try {
             const { installExtension, REACT_DEVELOPER_TOOLS } = await import("electron-devtools-installer");
@@ -249,9 +274,12 @@ app.on("ready", async () => {
         });
     });
 
-    if (!args.update) {
+    const managedUpdate = process.platform === "win32" && buildConfig.workchatUpdate;
+    if (managedUpdate) {
+        console.log("Using managed Windows updates");
+    } else if (!args.update) {
         console.log("Auto update disabled via command line flag");
-    } else if (config.update_base_url) {
+    } else if (!config.company_chat && config.update_base_url) {
         void updater.start(config.update_base_url);
     } else {
         console.log("No update_base_url is defined: auto update is disabled");
@@ -268,6 +296,12 @@ app.on("ready", async () => {
         components: [(): void => tray.initApplicationMenu(), (): void => Menu.setApplicationMenu(buildMenuTemplate())],
         store,
     });
+
+    if (managedUpdate) {
+        if (!store.has("locale")) global.appLocalization.setAppLocale(["zh-hans", "en"]);
+        const updates = new WorkChatUpdater({ ...managedUpdate, appId: buildConfig.appId });
+        if (!(await updates.start())) return;
+    }
 
     // Load the previous window state with fallback to defaults
     const mainWindowState = windowStateKeeper({
@@ -301,7 +335,8 @@ app.on("ready", async () => {
         },
     });
 
-    global.mainWindow.setContentProtection(store.get("enableContentProtection"));
+    global.mainWindow.setContentProtection(!config.company_chat && store.get("enableContentProtection"));
+    if (process.platform === "win32" && config.company_chat) tray.watchUnreadMessages(global.mainWindow);
     setupMediaPermissions(global.mainWindow);
 
     try {
@@ -367,7 +402,8 @@ app.on("ready", async () => {
         }
 
         // Exit the app
-        app.exit();
+        if (managedUpdate) app.quit();
+        else app.exit();
     });
 
     global.mainWindow.on("closed", () => {

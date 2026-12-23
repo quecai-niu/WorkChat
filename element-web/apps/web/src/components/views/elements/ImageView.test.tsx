@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2024 New Vector Ltd.
  * Copyright 2024 The Matrix.org Foundation C.I.C.
  *
@@ -13,7 +14,7 @@ import React from "react";
 import { render, fireEvent, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import fetchMock from "@fetch-mock/vitest";
-import { MatrixEvent } from "matrix-js-sdk/src/matrix";
+import { MatrixEvent, MatrixEventEvent } from "matrix-js-sdk/src/matrix";
 import { stubClient } from "test-utils";
 import {
     MockViewModel,
@@ -22,6 +23,7 @@ import {
 } from "@element-hq/web-shared-components";
 
 import ImageView from "./ImageView";
+import SdkConfig from "../../../SdkConfig";
 import { FileDownloader } from "../../../utils/FileDownloader";
 import Modal from "../../../Modal";
 import ErrorDialog from "../dialogs/ErrorDialog";
@@ -43,6 +45,33 @@ class TestNavigationViewModel
 describe("<ImageView />", () => {
     afterEach(() => {
         vi.resetAllMocks();
+        SdkConfig.put({});
+    });
+
+    it("closes only the currently displayed image when managed history is cleared", () => {
+        stubClient();
+        SdkConfig.put({ company_chat: true });
+        const image = {
+            type: "m.room.message",
+            origin_server_ts: Date.now(),
+            content: { body: "photo.png", msgtype: "m.image", url: "mxc://test.dummy/photo.png" },
+        };
+        const first = new MatrixEvent({ ...image, event_id: "$a" });
+        const second = new MatrixEvent({ ...image, event_id: "$b" });
+        const clear = new MatrixEvent({ type: "m.room.redaction", event_id: "$synthetic_redaction" });
+        const onFinished = vi.fn();
+        const view = (event: MatrixEvent): React.ReactElement => (
+            <ImageView src="https://example.com/image.png" mxEvent={event} onFinished={onFinished} />
+        );
+        const { rerender, unmount } = render(view(first));
+        rerender(view(second));
+        first.emit(MatrixEventEvent.BeforeRedaction, first, clear);
+        expect(onFinished).not.toHaveBeenCalled();
+        second.emit(MatrixEventEvent.BeforeRedaction, second, clear);
+        expect(onFinished).toHaveBeenCalledTimes(1);
+        unmount();
+        second.emit(MatrixEventEvent.BeforeRedaction, second, clear);
+        expect(onFinished).toHaveBeenCalledTimes(1);
     });
 
     it("renders correctly", () => {

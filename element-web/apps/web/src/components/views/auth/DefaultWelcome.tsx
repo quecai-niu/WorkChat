@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -65,7 +66,13 @@ const DefaultWelcome: React.FC<Props> = ({ serverConfig }) => {
                 <Button as="a" href="#/login" kind="primary" size="md">
                     {showQrButton ? _t("auth|sign_in_manually") : _t("action|sign_in")}
                 </Button>
-                <Button as="a" href="#/register" kind="secondary" size="md">
+                <Button
+                    as="a"
+                    href="#/register"
+                    kind="secondary"
+                    size="md"
+                    className="mx_DefaultWelcome_buttons_register"
+                >
                     {_t("action|create_account")}
                 </Button>
                 {showGuestFunctions && (

@@ -1,0 +1,40 @@
+WorkChat 分组件许可
+Copyright (c) 2026 quecai-niu（仅指 WorkChat 原创部分）
+
+本仓库包含多个独立作品。请按路径查看适用条款。保留各文件及第三方组件原有的版权、许可和商标声明。
+MITNC-1.0 的排除条款仅适用于下列独立作品，不附加到任何 AGPL、GPL 或 Apache 许可的作品上。
+
+一、MIT + NO CLAUDE License 1.0（LicenseRef-MITNC-1.0）
+
+  admin/、join/ 中的独立网页，根目录 README.md 与 docs/ 中的原创说明和示意图，
+  deploy/snapshot.py、deploy/lab-admin.cjs、deploy/windows-delta.cjs、
+  deploy/windows-release.cjs、deploy/Start-Lab.ps1、deploy/lab.sh、
+  根目录两个 .cmd 启动工具和 tests/windows-delta.cjs。
+
+  条款全文见 LICENSE-MITNC-1.0。复用、再发布时须保留该文件及其中的排除条款。
+  示例截图中呈现的上游界面、图标等仍受各自权利和许可约束。
+
+二、GNU Affero General Public License v3
+
+  element-web/ 中的 WorkChat 客户端修改、company_chat/ 中的 Synapse 扩展、
+  上述独立工具以外的部署与构建脚本、站点配置、requirements.txt 及其余根目录 tests/ 测试
+  采用 AGPL-3.0-only。许可全文见 element-web/LICENSE-AGPL-3.0。
+  synapse/ 中的修改沿用上游 AGPL-3.0-or-later，许可全文见 synapse/LICENSE-AGPL-3.0。
+  安装服务器包后，相同的许可全文位于 /opt/workchat/LICENSE-AGPL-3.0。
+  上游文件原有的其他许可选项仍依各文件声明。本项目不授予 Element 商业许可。
+
+三、Apache License 2.0
+
+  matrix-js-sdk/ 及其中的 WorkChat 修改沿用 Apache-2.0。许可全文见 matrix-js-sdk/LICENSE。
+
+上游来源和变更说明
+
+  Element Web    v1.12.38  https://github.com/element-hq/element-web/tree/v1.12.38
+  Matrix JS SDK  v45.4.0   https://github.com/matrix-org/matrix-js-sdk/tree/v45.4.0
+  Synapse        v1.167.1  https://github.com/element-hq/synapse/tree/v1.167.1
+
+  2026-12-23  WorkChat 修改了客户端与语言包、界面测试快照、SDK 保留时长模型、
+  Synapse 的登录、群组、历史记录和媒体处理逻辑。首个提交保留上述三个版本的原始文件树。
+  完整源码和逐文件历史见 https://github.com/quecai-niu/WorkChat 。
+  分发客户端或运行修改过的网络服务时，请按适用许可向使用者提供所用版本的对应源码，
+  包括自己所做的修改及必需的构建和安装脚本。

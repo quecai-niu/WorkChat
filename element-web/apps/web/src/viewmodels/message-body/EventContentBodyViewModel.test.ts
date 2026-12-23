@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -13,7 +14,7 @@ import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { stubClient, mkStubRoom, mkEvent, tearDownAfterTest } from "test-utils";
 
 import { EventContentBodyViewModel, type EventContentBodyViewModelProps } from "./EventContentBodyViewModel";
-import { bodyToNode } from "../../HtmlUtils";
+import { bodyToNode, formatEmojis } from "../../HtmlUtils";
 import {
     combineRenderers,
     mentionPillRenderer,
@@ -201,6 +202,44 @@ describe("EventContentBodyViewModel", () => {
             undefined,
             expect.objectContaining({ disableBigEmoji: true }),
         );
+    });
+
+    it("marks rendered text without modifying the source event, hyperlinks or code", () => {
+        const parts = ["\u2060", "\u2061", "\u2062", "\u2064"];
+        const html = '<a href="https://example.com">link</a><code>test</code><strong>Hello world</strong>';
+        mockedCombineRenderers.mockReturnValue(() => vi.fn());
+        mockedBodyToNode.mockReturnValue({
+            strippedBody: defaultContent.body,
+            formattedBody: html,
+            emojiBodyElements: undefined,
+            className: "mx_EventTile_body",
+        });
+        const vm = new EventContentBodyViewModel(defaultProps({ textMark: parts }));
+        tearDownAfterTest(vm);
+        const snapshot = vm.getSnapshot();
+        expect(snapshot.body).toContain(parts[0]);
+        expect(defaultContent.body).toBe("Hello world");
+        const nodes = snapshot.parseFormattedBody!(html) as JSX.Element[];
+        expect(nodes[0].props).toMatchObject({ href: "https://example.com", children: "link" });
+        expect(nodes[1].props.children).toBe("test");
+        expect(nodes[2].props.children).toContain(parts[3]);
+    });
+
+    it("marks emoji-only content without separating skin tone and joiner sequences", () => {
+        const parts = ["\u2060", "\u2061", "\u2062", "\u2064"];
+        const emoji = "👩🏽‍🔧";
+        mockedCombineRenderers.mockReturnValue(() => vi.fn());
+        mockedBodyToNode.mockReturnValue({
+            strippedBody: emoji,
+            formattedBody: undefined,
+            emojiBodyElements: formatEmojis(emoji),
+            className: "mx_EventTile_bigEmoji",
+        });
+        const vm = new EventContentBodyViewModel(defaultProps({ textMark: parts }));
+        tearDownAfterTest(vm);
+        const nodes = vm.getSnapshot().body as JSX.Element[];
+        expect(nodes[0].props.children).toBe(emoji);
+        expect(nodes[1]).toBe(parts.join(""));
     });
 
     it("uses parse when formattedBody is provided", () => {

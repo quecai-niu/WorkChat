@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -70,6 +71,7 @@ class CasConfig(Config):
             )
 
             self.cas_enable_registration = cas_config.get("enable_registration", True)
+            self.cas_training_accounts = cas_config.get("training_accounts", False)
 
             self.cas_allow_numeric_ids = cas_config.get("allow_numeric_ids")
             self.cas_numeric_ids_prefix = cas_config.get("numeric_ids_prefix")
@@ -93,6 +95,7 @@ class CasConfig(Config):
             self.cas_displayname_attribute = None
             self.cas_required_attributes = []
             self.cas_enable_registration = False
+            self.cas_training_accounts = False
             self.cas_allow_numeric_ids = False
             self.cas_numeric_ids_prefix = "u"
 

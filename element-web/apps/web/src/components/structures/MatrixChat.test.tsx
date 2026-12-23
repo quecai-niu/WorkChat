@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2023 The Matrix.org Foundation C.I.C.
 
@@ -415,6 +416,19 @@ describe("<MatrixChat />", () => {
         );
     });
 
+    it("directs old managed sign-in links to the single sign-in page", async () => {
+        vi.spyOn(MatrixClientPeg, "get").mockReturnValue(null);
+        const ref = createRef<MatrixChat>();
+        getComponent({ config: { ...defaultProps.config, company_chat: true, company_chat_sso: "cas" } }, ref);
+        for (const route of ["register", "mobile_register", "forgot_password", "start_sso", "start_cas", "qr_login"]) {
+            vi.mocked(defaultDispatcher.dispatch).mockClear();
+            ref.current!.showScreen(route);
+            expect(defaultDispatcher.dispatch).toHaveBeenCalledWith(expect.objectContaining({ action: "start_login" }));
+        }
+        await flushPromises();
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
     describe("qr login", () => {
         beforeAll(async () => {
             // Preload to avoid the first lazy-load hitting a test timeout
@@ -808,7 +822,7 @@ describe("<MatrixChat />", () => {
             const renderResult = getComponent(props);
 
             // we think we are logged in, but are still waiting for the /sync to complete
-            await screen.findByText("Logout");
+            await screen.findByText("Sign out");
             // initial sync
             mockClient.emit(ClientEvent.Sync, SyncState.Prepared, null);
             // wait for logged in view to load

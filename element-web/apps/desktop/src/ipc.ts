@@ -1,11 +1,24 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2022-2025 New Vector Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE files in the repository root for full details.
 */
 
-import { app, autoUpdater, desktopCapturer, ipcMain, powerSaveBlocker, TouchBar, nativeImage, session } from "electron";
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
+import {
+    app,
+    autoUpdater,
+    desktopCapturer,
+    dialog,
+    ipcMain,
+    powerSaveBlocker,
+    TouchBar,
+    nativeImage,
+    session,
+} from "electron";
 
 import IpcMainEvent = Electron.IpcMainEvent;
 import { randomArray } from "./utils.js";
@@ -17,6 +30,7 @@ import { mainProcessLog } from "./main-process-log.js";
 
 let focusHandlerAttached = false;
 ipcMain.on("loudNotification", function (): void {
+    if (process.platform === "win32" && getConfig()?.company_chat) return;
     if (process.platform === "win32" || process.platform === "linux") {
         if (global.mainWindow && !global.mainWindow.isFocused() && !focusHandlerAttached) {
             global.mainWindow.flashFrame(true);
@@ -260,6 +274,30 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
 });
 
 ipcMain.handle("getConfig", getConfig);
+
+ipcMain.handle("saveChatWindow", async (event): Promise<boolean> => {
+    const win = global.mainWindow;
+    if (
+        process.platform !== "win32" ||
+        !getConfig().company_chat ||
+        !win ||
+        event.sender !== win.webContents ||
+        event.senderFrame !== win.webContents.mainFrame ||
+        !event.senderFrame.url.startsWith("vector://vector/webapp/")
+    ) {
+        throw new Error("Invalid chat capture request");
+    }
+    const image = await win.webContents.capturePage();
+    if (image.isEmpty()) throw new Error("Empty chat window");
+    const result = await dialog.showSaveDialog(win, {
+        defaultPath: path.join(app.getPath("pictures"), `Chat-${Date.now()}.png`),
+        filters: [{ name: "PNG", extensions: ["png"] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    if (path.extname(result.filePath).toLowerCase() !== ".png") throw new Error("PNG required");
+    await writeFile(result.filePath, image.toPNG());
+    return true;
+});
 
 ipcMain.handle("getMainProcessLogs", () => mainProcessLog.read());
 

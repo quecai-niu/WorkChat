@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -24,6 +25,7 @@ from unittest.mock import AsyncMock, Mock
 from twisted.internet.testing import MemoryReactor
 
 from synapse.handlers.cas import CasResponse
+from synapse.http import redact_uri
 from synapse.server import HomeServer
 from synapse.util.clock import Clock
 
@@ -84,6 +86,34 @@ class CasHandlerTestCase(HomeserverTestCase):
             None,
             new_user=True,
             auth_provider_session_id=None,
+        )
+
+    @override_config({"cas_config": {"training_accounts": True}})
+    def test_training_identity(self) -> None:
+        """使用区分大小写的网站内部编号，重复登录不重复建号。"""
+        auth = self.hs.get_auth_handler()
+        auth.complete_sso_login = AsyncMock()  # type: ignore[method-assign]
+        self.get_success(
+            self.hs.get_datastores().main.register_user(
+                user_id="@auditor:test", password_hash=None
+            )
+        )
+        results = []
+        for subject in ("auditor", "auditor", "Auditor"):
+            self.get_success(
+                self.handler._handle_cas_response(
+                    _mock_request(), CasResponse(subject, {}), "redirect_uri", ""
+                )
+            )
+            results.append(auth.complete_sso_login.call_args.args[0])
+        self.assertRegex(results[0], r"^@learn_[a-f0-9]{24}:test$")
+        self.assertEqual(results[0], results[1])
+        self.assertNotEqual(results[0], results[2])
+
+    def test_redact_login_tickets(self) -> None:
+        self.assertEqual(
+            redact_uri("/login?ticket=ST-private&session=test&loginToken=private"),
+            "/login?ticket=<redacted>&session=test&loginToken=<redacted>",
         )
 
     def test_map_cas_user_to_existing_user(self) -> None:

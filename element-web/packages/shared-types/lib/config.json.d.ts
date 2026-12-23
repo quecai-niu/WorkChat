@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
@@ -16,6 +17,11 @@ import { ClientWellKnown } from "./matrix";
  * All fields are optional here, consumers should validate that fields are present before assuming otherwise
  */
 export interface WebConfigJson {
+    /** Managed Windows installation with a matching Synapse module. */
+    company_chat?: boolean;
+    /** Only offer this Matrix SSO provider on the managed Windows sign-in screen. */
+    company_chat_sso?: string;
+
     // dev note: while true that this is arbitrary JSON, it's valuable to enforce that all
     // config options are documented for "find all usages" sort of searching.
 

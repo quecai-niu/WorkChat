@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2025 New Vector Ltd.
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 Please see LICENSE files in the repository root for full details.
@@ -14,6 +15,7 @@ import SdkConfig from "../../../../SdkConfig";
 import MatrixClientContext from "../../../../contexts/MatrixClientContext";
 import { type Member } from "../../../views/right_panel/UserInfo";
 import { useUserTimezone } from "../../../../hooks/useUserTimezone";
+import { useUsername } from "../../../../stores/Usernames";
 
 export interface PresenceInfo {
     lastActiveAgo: number | undefined;
@@ -73,7 +75,7 @@ export function useUserfoHeaderViewModel({ member, roomId }: UserInfoHeaderViewM
 
     const timezoneInfo = useUserTimezone(cli, member.userId);
 
-    const userIdentifier = member.userId;
+    const userIdentifier = useUsername(member.userId);
 
     const onMemberAvatarClick = useCallback(() => {
         const avatarUrl = (member as RoomMember).getMxcAvatarUrl

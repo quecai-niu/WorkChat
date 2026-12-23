@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2020, 2021 Šimon Brandner <simon.bra.ag@gmail.com>
 Copyright 2019 Michael Telatynski <7t3chguy@gmail.com>
@@ -10,7 +11,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type JSX, createRef, type CSSProperties, useEffect } from "react";
 import FocusLock from "react-focus-lock";
-import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
+import { type MatrixEvent, MatrixEventEvent } from "matrix-js-sdk/src/matrix";
 import {
     CloseIcon,
     DownloadIcon,
@@ -34,6 +35,7 @@ import { ContextMenuTooltipButton } from "../../../accessibility/context_menu/Co
 import MessageContextMenu from "../context_menus/MessageContextMenu";
 import { aboveLeftOf } from "../../structures/ContextMenu";
 import SettingsStore from "../../../settings/SettingsStore";
+import SdkConfig from "../../../SdkConfig";
 import dis from "../../../dispatcher/dispatcher";
 import { Action } from "../../../dispatcher/actions";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
@@ -155,6 +157,19 @@ export default class ImageView extends React.Component<IProps, IState> {
     // Whether the first image has loaded; only that one animates in from its thumbnail.
     private hasLoadedOnce = false;
 
+    private readonly closeRemovedImage = (): void => {
+        this.props.onFinished();
+    };
+
+    private watchImage(event?: MatrixEvent): void {
+        if (!event || !SdkConfig.get("company_chat")) return;
+        if (event.isRedacted()) {
+            this.closeRemovedImage();
+            return;
+        }
+        event.on(MatrixEventEvent.BeforeRedaction, this.closeRemovedImage);
+    }
+
     public componentDidMount(): void {
         // We have to use addEventListener() because the listener
         // needs to be passive in order to work with Chromium
@@ -163,9 +178,14 @@ export default class ImageView extends React.Component<IProps, IState> {
         window.addEventListener("resize", this.recalculateZoom);
         // After the image loads for the first time we want to calculate the zoom
         this.image.current?.addEventListener("load", this.imageLoaded);
+        this.watchImage(this.props.mxEvent);
     }
 
     public componentDidUpdate(prevProps: IProps): void {
+        if (prevProps.mxEvent !== this.props.mxEvent) {
+            prevProps.mxEvent?.off(MatrixEventEvent.BeforeRedaction, this.closeRemovedImage);
+            this.watchImage(this.props.mxEvent);
+        }
         if (prevProps.src === this.props.src) return;
 
         // A new image is being shown (prev/next navigation): forget the zoom, rotation and panning
@@ -187,6 +207,7 @@ export default class ImageView extends React.Component<IProps, IState> {
         this.focusLock.current.removeEventListener("wheel", this.onWheel);
         window.removeEventListener("resize", this.recalculateZoom);
         this.image.current?.removeEventListener("load", this.imageLoaded);
+        this.props.mxEvent?.off(MatrixEventEvent.BeforeRedaction, this.closeRemovedImage);
     }
 
     private imageLoaded = (): void => {

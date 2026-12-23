@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2020-2024 New Vector Ltd.
 Copyright 2020, 2021 The Matrix.org Foundation C.I.C.
 
@@ -137,6 +138,10 @@ declare global {
         getSettingValue(settingName: string): Promise<any>;
         // Logs
         getMainProcessLogs(): Promise<string>;
+        onGroupInvitePending?(listener: () => void): () => void;
+        onGroupInvite?(listener: (code: string) => void): () => void;
+        saveChatWindow?(): Promise<boolean>;
+        onWindowsUpdate?(listener: (message: string, percent: number | null) => void): () => void;
         // X.509 hardware key IPC
         x509?: X509Api;
     }

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015, 2016 OpenMarket Ltd
 
@@ -112,6 +113,37 @@ Please see LICENSE files in the repository root for full details.
    viewport edge in Firefox (which does not support overflow:overlay). */
 .mx_MainSplit:has(.mx_RightPanel_ResizeWrapper) .mx_RoomView_timeline {
     margin-right: calc(var(--container-gap-width) / 2);
+}
+
+/* Compensate the base colours for the two translucent layers. Keep high-contrast themes intact. */
+.cpd-theme-light .mx_ManagedTimeline :is(.mx_RoomView_timeline, .mx_ThreadView_timelinePanelWrapper) {
+    background-color: #e9f5fe;
+
+    .mx_EventTile {
+        --event-tile-bubble-other-background: #fbffff;
+        --event-tile-bubble-self-background: #c6f5e3;
+    }
+}
+
+.cpd-theme-dark .mx_ManagedTimeline :is(.mx_RoomView_timeline, .mx_ThreadView_timelinePanelWrapper) {
+    background-color: #101f2a;
+
+    .mx_EventTile {
+        --event-tile-bubble-other-background: #263b48;
+        --event-tile-bubble-self-background: #105448;
+    }
+}
+
+/* One continuous, viewport-aligned mark across the chat background and both sides of the conversation. */
+.mx_ManagedTimeline :is(.mx_RoomView_timeline, .mx_ThreadView_timelinePanelWrapper)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1001;
+    pointer-events: none;
+    user-select: none;
+    background: var(--workchat-bubble-mark) repeat;
+    background-size: 64px 64px;
 }
 
 .mx_RoomView_statusArea {

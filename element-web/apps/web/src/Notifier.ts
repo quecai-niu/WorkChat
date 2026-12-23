@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2020 The Matrix.org Foundation C.I.C.
 Copyright 2017 Vector Creations Ltd
@@ -624,6 +625,10 @@ export default class Notifier extends TypedEventEmitter<keyof EmittedEvents, Emi
         const actions = this.sdkContext.client.getPushActionsForEvent(ev);
 
         if (actions?.notify) {
+            // The desktop checks actual window focus. A second message in an unread
+            // room will not increment the badge, and sound may be disabled.
+            const flash = SdkConfig.get("company_chat") && ev.getType() === EventType.RoomMessage;
+            if (flash) PlatformPeg.get()?.loudNotification(ev, room);
             this.performCustomEventHandling(ev);
 
             const store = this.sdkContext.roomViewStore;
@@ -642,7 +647,7 @@ export default class Notifier extends TypedEventEmitter<keyof EmittedEvents, Emi
                 this.displayPopupNotification(ev, room);
             }
             if (actions.tweaks.sound && this.isAudioEnabled()) {
-                PlatformPeg.get()?.loudNotification(ev, room);
+                if (!flash) PlatformPeg.get()?.loudNotification(ev, room);
                 void this.playAudioNotification(ev, room);
             }
         }

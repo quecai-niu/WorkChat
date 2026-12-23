@@ -173,7 +173,7 @@ exports[`<MatrixChat /> > Multi-tab lockout > waits for other tab to stop during
                   Sign in
                 </a>
                 <a
-                  class="_button"
+                  class="_button mx_DefaultWelcome_buttons_register"
                   data-kind="secondary"
                   data-size="md"
                   href="#/register"

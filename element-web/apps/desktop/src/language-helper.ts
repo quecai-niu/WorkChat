@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2021-2024 New Vector Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -85,6 +86,7 @@ export class AppLocalization {
 
     // Format language strings from normalized form to non-normalized form (e.g. en-gb to en_GB)
     private denormalize(locale: string): string {
+        if (locale === "zh-hans") return "zh_Hans";
         if (locale === "en") {
             locale = "en_EN";
         }

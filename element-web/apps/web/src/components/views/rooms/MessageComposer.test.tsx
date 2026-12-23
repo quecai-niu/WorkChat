@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2022 The Matrix.org Foundation C.I.C.
 
@@ -26,6 +27,7 @@ import {
 import { addTextToComposerRTL } from "./__mocks__/composer.ts";
 
 import MessageComposer from "./MessageComposer";
+import SdkConfig from "../../../SdkConfig";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import ResizeNotifier from "../../../utils/ResizeNotifier";
@@ -338,6 +340,16 @@ describe("MessageComposer", () => {
         });
 
         describe("when not replying to an event", () => {
+            it("shows the short message placeholder in a managed room", () => {
+                SdkConfig.put({ company_chat: true });
+                try {
+                    wrapAndRender({ room });
+                    expect(screen.getByLabelText("Send a message")).toBeInTheDocument();
+                } finally {
+                    SdkConfig.put({});
+                }
+            });
+
             it("should pass the expected placeholder to SendMessageComposer", () => {
                 wrapAndRender({ room });
                 expect(screen.getByLabelText("Send an unencrypted message…")).toBeInTheDocument();

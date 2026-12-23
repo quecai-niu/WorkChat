@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2022 The Matrix.org Foundation C.I.C.
 
@@ -12,6 +13,7 @@ import { KnownMembership } from "matrix-js-sdk/src/types";
 import SettingsStore from "../settings/SettingsStore";
 import { type SDKContextClass } from "../contexts/SDKContextClass";
 import SdkConfig from "../SdkConfig";
+import { displayUsername, isUsername } from "./Usernames";
 
 // Regex applied to filter our punctuation in member names before applying sort, to fuzzy it a little
 // matches all ASCII punctuation: !"#$%&'()*+,-./:;<=>?@[\]^_`{|}~
@@ -165,8 +167,8 @@ export class MemberListStore {
             }
             if (query) {
                 query = query.toLowerCase();
-                const matchesName = m.name.toLowerCase().includes(query);
-                const matchesId = m.userId.toLowerCase().includes(query);
+                const matchesName = !isUsername(query) && m.name.toLowerCase().includes(query);
+                const matchesId = displayUsername(m.userId).toLowerCase().includes(query);
                 if (!matchesName && !matchesId) {
                     return;
                 }

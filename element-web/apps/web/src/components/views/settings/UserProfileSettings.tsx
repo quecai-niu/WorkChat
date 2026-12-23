@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2019-2024 The Matrix.org Foundation C.I.C.
 
@@ -34,6 +35,7 @@ import { SettingsSection } from "./shared/SettingsSection.tsx";
 import { SetStatusViewModel } from "../../../viewmodels/status/SetStatusViewModel.ts";
 import SettingsStore from "../../../settings/SettingsStore.ts";
 import { stripFileMetadataIfEnabled } from "../../../utils/media/stripFileMetadataIfEnabled";
+import { useUsername } from "../../../stores/Usernames";
 
 const SpinnerToast: React.FC<{ children?: ReactNode }> = ({ children }) => (
     <>
@@ -46,7 +48,8 @@ interface UsernameBoxProps {
     username: string;
 }
 
-const UsernameBox: React.FC<UsernameBoxProps> = ({ username }) => {
+const UsernameBox: React.FC<UsernameBoxProps> = ({ username: id }) => {
+    const username = useUsername(id);
     const labelId = useId();
     return (
         <div className="mx_UserProfileSettings_profile_controls_userId">

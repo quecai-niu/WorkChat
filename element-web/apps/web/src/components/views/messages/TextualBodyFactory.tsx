@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -42,6 +43,7 @@ import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/Med
 import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
 import { EditMessageComposerWrapper } from "../rooms/EditMessageComposerWrapper";
 import { ModuleApi } from "../../../modules/Api";
+import { TextMarkContext } from "../../../utils/messageMark";
 
 const logger = rootLogger.getChild("TextualBodyFactory");
 
@@ -63,6 +65,7 @@ function getTextualBodyClassName(msgtype: MsgType | undefined): string {
 
 export function TextualBodyFactory(props: Readonly<IBodyProps>): JSX.Element {
     const roomContext = useContext(RoomContext);
+    const textMark = useContext(TextMarkContext);
     const client = useMatrixClientContext();
     const [mediaVisible] = useMediaVisible(props.mxEvent);
     const content = props.mxEvent.getContent();
@@ -90,6 +93,7 @@ export function TextualBodyFactory(props: Readonly<IBodyProps>): JSX.Element {
     const eventContentBodyVm = useCreateAutoDisposedViewModel(
         () =>
             new EventContentBodyViewModel({
+                textMark: props.forExport ? undefined : textMark,
                 as: willHaveWrapper ? "span" : "div",
                 includeDir: false,
                 mxEvent: props.mxEvent,

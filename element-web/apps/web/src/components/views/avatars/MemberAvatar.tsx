@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2019-2022 The Matrix.org Foundation C.I.C.
 Copyright 2015, 2016 OpenMarket Ltd
@@ -16,6 +17,7 @@ import BaseAvatar from "./BaseAvatar";
 import { mediaFromMxc } from "../../../customisations/Media";
 import { CardContext } from "../right_panel/context";
 import { useRoomMemberProfile } from "../../../hooks/room/useRoomMemberProfile";
+import { displayUsername } from "../../../stores/Usernames";
 import { _t } from "../../../languageHandler";
 import MatrixClientContext from "../../../contexts/MatrixClientContext.tsx";
 
@@ -68,7 +70,8 @@ export default function MemberAvatar({
         }
 
         if (!title) {
-            title = member?.userId ?? fallbackUserId;
+            const id = member?.userId ?? fallbackUserId;
+            title = id ? displayUsername(id) : id;
         }
     }
 

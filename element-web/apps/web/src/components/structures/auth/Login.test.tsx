@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2019-2024 New Vector Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -9,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { vi, describe, it, expect, beforeEach, afterEach, type MockedObject } from "vitest";
 import React from "react";
-import { fireEvent, render, screen, waitForElementToBeRemoved } from "test-utils-rtl";
+import { fireEvent, render, screen, waitFor, waitForElementToBeRemoved } from "test-utils-rtl";
 import fetchMock from "@fetch-mock/vitest";
 import {
     OAUTH_AWARE_PREFERRED_FLOW_FIELD,
@@ -23,10 +24,16 @@ import { mkServerConfig, mockPlatformPeg, unmockPlatformPeg } from "test-utils";
 import { makeDelegatedAuthMetadata } from "test-utils/auth";
 
 import SdkConfig from "../../../SdkConfig";
+import SettingsStore from "../../../settings/SettingsStore";
+import { SettingLevel } from "../../../settings/SettingLevel";
 import Login from "./Login";
+import { ManagedLogin } from "./ManagedLogin";
 import type BasePlatform from "../../../BasePlatform";
 import * as registerClientUtils from "../../../utils/oauth/registerClient";
 import { ModuleApi } from "../../../modules/Api.ts";
+import * as Lifecycle from "../../../Lifecycle";
+import { MatrixClientPeg } from "../../../MatrixClientPeg";
+import SoftLogout from "./SoftLogout";
 
 vi.useRealTimers();
 
@@ -67,6 +74,7 @@ describe("Login", function () {
         });
         platform = mockPlatformPeg({
             startSingleSignOn: vi.fn(),
+            reload: vi.fn(),
         });
     });
 
@@ -93,6 +101,22 @@ describe("Login", function () {
     function getComponent(hsUrl?: string, isUrl?: string, delegatedAuthentication?: ValidatedAuthMetadata) {
         return render(getRawComponent(hsUrl, isUrl, delegatedAuthentication));
     }
+
+    it("shows a single action and saves the selected Windows language before reloading", async () => {
+        const save = vi.spyOn(SettingsStore, "setValue").mockResolvedValue(undefined);
+        const onClick = vi.fn();
+        const { rerender } = render(<ManagedLogin busy unavailable={false} onClick={onClick} />);
+
+        expect(screen.getByRole("heading", { name: "WorkChat" })).toBeVisible();
+        expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+        expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["简体中文", "English"]);
+        rerender(<ManagedLogin busy={false} unavailable={false} onClick={onClick} />);
+        fireEvent.click(screen.getByRole("button"));
+        expect(onClick).toHaveBeenCalledOnce();
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "zh-hans" } });
+        expect(save).toHaveBeenCalledWith("language", null, SettingLevel.DEVICE, "zh-hans");
+        await waitFor(() => expect(platform.reload).toHaveBeenCalledOnce());
+    });
 
     it("should show form with change server link", async () => {
         SdkConfig.put({
@@ -152,6 +176,92 @@ describe("Login", function () {
 
         const ssoButton = container.querySelector(".mx_SSOButton");
         expect(ssoButton).toBeTruthy();
+    });
+
+    describe("managed Windows sign-in", () => {
+        const flows = [
+            { type: "m.login.password" },
+            { type: "m.login.cas" },
+            {
+                type: "m.login.sso",
+                identity_providers: [
+                    { id: "other", name: "Another provider" },
+                    { id: "cas", name: "Training site" },
+                ],
+            },
+        ];
+
+        beforeEach(() => {
+            SdkConfig.put({ company_chat: true, company_chat_sso: "cas", disable_custom_urls: true });
+            mockClient.loginFlows.mockResolvedValue({ flows });
+        });
+
+        it("opens only the configured provider without exposing its name or a registration link", async () => {
+            const { container } = getComponent();
+            const login = screen.getByRole("button", { name: "Sign in" });
+            await waitFor(() => expect(login).toBeEnabled());
+            expect(screen.getAllByRole("button")).toHaveLength(1);
+            expect(container.querySelector("input, form, a")).toBeNull();
+            expect(container).not.toHaveTextContent(/training site|another provider|matrix.org|create an account/i);
+            expect(platform.startSingleSignOn).not.toHaveBeenCalled();
+            fireEvent.click(login);
+            expect(platform.startSingleSignOn).toHaveBeenCalledExactlyOnceWith(
+                mockClient,
+                "sso",
+                undefined,
+                "cas",
+                Matrix.SSOAction.LOGIN,
+            );
+        });
+
+        it("never falls back to passwords or an unrelated provider when the server is unavailable", async () => {
+            mockClient.loginFlows.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({
+                flows: [
+                    { type: "m.login.password" },
+                    { type: "m.login.sso", identity_providers: [{ id: "other", name: "Other" }] },
+                ],
+            });
+            const { container } = getComponent();
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const retry = await screen.findByRole("button", { name: "Retry" });
+                expect(screen.getByRole("alert")).toHaveTextContent("Sign-in is temporarily unavailable.");
+                expect(container.querySelector("input, form, a")).toBeNull();
+                fireEvent.click(retry);
+            }
+            await waitFor(() => expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled());
+            expect(platform.startSingleSignOn).not.toHaveBeenCalled();
+        });
+
+        it("keeps the local test server usable without SSO", async () => {
+            SdkConfig.put({ company_chat: true, disable_custom_urls: true });
+            mockClient.loginFlows.mockResolvedValue({ flows: [{ type: "m.login.password" }] });
+            const { container } = getComponent();
+            await waitFor(() => expect(container.querySelector("input[type=password]")).toBeTruthy());
+        });
+
+        it("uses the same provider after session expiry and keeps the data recovery actions", async () => {
+            vi.spyOn(Lifecycle, "isSoftLogout").mockReturnValue(true);
+            vi.spyOn(MatrixClientPeg, "get").mockReturnValue(mockClient);
+            vi.spyOn(MatrixClientPeg, "safeGet").mockReturnValue(mockClient);
+            mockClient.loginFlows.mockRejectedValueOnce(new Error("offline"));
+            const { container } = render(
+                <SoftLogout urlParams={{}} fragmentAfterLogin="room" onTokenLoginCompleted={vi.fn()} />,
+            );
+            fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+            const login = await screen.findByRole("button", { name: "Sign in" });
+            await waitFor(() => expect(login).toBeEnabled());
+            expect(screen.getByRole("button", { name: /clear all data/i })).toBeVisible();
+            expect(container.querySelector("input, form")).toBeNull();
+            expect(container).not.toHaveTextContent(/training site|another provider/i);
+            fireEvent.click(login);
+            expect(platform.startSingleSignOn).toHaveBeenCalledExactlyOnceWith(
+                mockClient,
+                "sso",
+                "room",
+                "cas",
+                Matrix.SSOAction.LOGIN,
+            );
+        });
     });
 
     it("should show both SSO button and username+password if both are available", async () => {

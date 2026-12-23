@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -48,6 +49,9 @@ class RetentionConfig(Config):
             retention_config = {}
 
         self.retention_enabled = retention_config.get("enabled", False)
+        self.managed_history = retention_config.get("managed_history", False)
+        if self.managed_history and not self.retention_enabled:
+            raise ConfigError("Managed history requires retention.enabled")
 
         retention_default_policy = retention_config.get("default_policy")
 

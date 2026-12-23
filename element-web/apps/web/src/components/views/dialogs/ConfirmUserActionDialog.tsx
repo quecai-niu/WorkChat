@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2017 Vector Creations Ltd
 
@@ -11,6 +12,7 @@ import { type RoomMember } from "matrix-js-sdk/src/matrix";
 import classNames from "classnames";
 
 import { _t } from "../../../languageHandler";
+import { displayUsername, nickname } from "../../../stores/Usernames";
 import MemberAvatar from "../avatars/MemberAvatar";
 import BaseDialog from "./BaseDialog";
 import DialogButtons from "../elements/DialogButtons";
@@ -94,8 +96,8 @@ export default class ConfirmUserActionDialog extends React.Component<IProps, ISt
         }
 
         const avatar = <MemberAvatar member={this.props.member} size="48px" />;
-        const name = this.props.member.name;
-        const userId = this.props.member.userId;
+        const name = nickname(this.props.member.userId, this.props.member.name);
+        const userId = displayUsername(this.props.member.userId);
 
         return (
             <BaseDialog

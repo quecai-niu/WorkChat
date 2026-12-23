@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -22,6 +23,7 @@ import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import { clearAllUserStatus } from "../../utils/userStatus";
 import { type SetStatusViewModel, UserMenuSetStatusViewModel } from "../status/SetStatusViewModel";
 import SettingsStore from "../../settings/SettingsStore";
+import { displayUsername, nickname } from "../../stores/Usernames";
 
 // Matches maximum size of an avatar in the UserMenu
 const AVATAR_PX = 88;
@@ -42,8 +44,9 @@ export class UserMenuViewModel
     ): UserMenuSnapshot {
         const hasHomePage = !!getHomePageUrl(SdkConfig.get(), client);
         const isAuthenticated = !client.isGuest();
-        const userId = client.getSafeUserId();
-        const displayName = ownProfileStore.displayName || userId;
+        const id = client.getSafeUserId();
+        const userId = displayUsername(id);
+        const displayName = nickname(id, ownProfileStore.displayName);
         const avatarUrl = ownProfileStore.getHttpAvatarUrl(AVATAR_PX) ?? undefined;
 
         const setStatusViewModel = new UserMenuSetStatusViewModel({
@@ -91,7 +94,7 @@ export class UserMenuViewModel
     }
 
     public readonly recalculateProfile = (): void => {
-        const displayName = this.props.ownProfileStore.displayName || this.snapshot.current.userId;
+        const displayName = nickname(this.client.getSafeUserId(), this.props.ownProfileStore.displayName);
         const avatarUrl = this.props.ownProfileStore.getHttpAvatarUrl(AVATAR_PX) ?? undefined;
         const userStatus = this.props.ownProfileStore.userStatus;
         this.snapshot.merge({ displayName, avatarUrl, userStatus });

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -38,6 +39,6 @@ test.describe("legacy crypto store", function () {
         await expect(page.getByRole("heading", { name: "This device cannot be used" })).toBeVisible({
             timeout: 10000,
         });
-        await expect(page.getByRole("button", { name: "Remove this device" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     });
 });

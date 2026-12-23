@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015-2023 The Matrix.org Foundation C.I.C.
 Copyright 2019 Michael Telatynski <7t3chguy@gmail.com>
@@ -62,6 +63,8 @@ import { DecryptionFailureTracker } from "../../../DecryptionFailureTracker";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
 import PosthogTrackers from "../../../PosthogTrackers";
 import { isMessageEvent, renderTile, type EventTileTypeProps } from "../../../events/EventTileFactory";
+import SdkConfig from "../../../SdkConfig";
+import { ManagedMessage } from "./ManagedMessage";
 import { type ShowThreadPayload } from "../../../dispatcher/payloads/ShowThreadPayload";
 import { getLateEventInfo } from "../../structures/grouper/LateEventGrouper";
 import PinningUtils from "../../../utils/PinningUtils";
@@ -1096,6 +1099,13 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
         // Preview body.
         const { hasFooter, showMainPinnedMessageBadge, showBubblePinnedMessageBadge } = eventTileRenderState.footer;
         const isPreview = this.isPreview;
+        const protect =
+            SdkConfig.get("company_chat") &&
+            !isPreview &&
+            !this.props.forExport &&
+            !this.props.editState &&
+            !this.props.mxEvent.isRedacted() &&
+            isMessageEvent(this.props.mxEvent);
         const room = this.getPreviewRoom();
         const body = isPreview ? (
             <EventTilePreviewBody eventTileViewModel={this.viewModel} mxEvent={this.props.mxEvent} />
@@ -1178,10 +1188,20 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                 slots={{
                     avatar,
                     sender,
-                    body,
+                    body: protect ? (
+                        <ManagedMessage
+                            key={this.props.mxEvent.replacingEventId() ?? this.props.mxEvent.getId()}
+                            event={this.props.mxEvent}
+                        >
+                            {replyChain}
+                            {body}
+                        </ManagedMessage>
+                    ) : (
+                        body
+                    ),
                     timestamp: timestampSlot,
                     padlock,
-                    replyChain,
+                    replyChain: protect ? undefined : replyChain,
                     actionBar,
                     footer,
                     threadInfo,

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -23,6 +24,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { throttle } from "lodash";
 
 import { type RoomMember } from "../../../models/rooms/RoomMember";
+import { displayUsername, nickname } from "../../../stores/Usernames";
 import { mediaFromMxc } from "../../../customisations/Media";
 import { shouldShowComponent } from "../../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../../settings/UIFeature";
@@ -67,7 +69,7 @@ export function getPending3PidInvites(room: Room, searchQuery?: string): Member[
 }
 
 export function sdkRoomMemberToRoomMember(member: SdkRoomMember): Member {
-    const displayUserId = member.userId;
+    const displayUserId = displayUsername(member.userId);
 
     const mxcAvatarURL = member.getMxcAvatarUrl();
     const avatarThumbnailUrl =
@@ -84,7 +86,7 @@ export function sdkRoomMemberToRoomMember(member: SdkRoomMember): Member {
             roomId: member.roomId,
             userId: member.userId,
             displayUserId: displayUserId,
-            name: member.name,
+            name: nickname(member.userId, member.name),
             rawDisplayName: member.rawDisplayName,
             disambiguate: member.disambiguate,
             avatarThumbnailUrl: avatarThumbnailUrl,

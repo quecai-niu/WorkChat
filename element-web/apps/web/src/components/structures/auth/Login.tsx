@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015-2021 The Matrix.org Foundation C.I.C.
 
@@ -18,6 +19,7 @@ import { messageForConnectionError, messageForLoginError } from "../../../utils/
 import AutoDiscoveryUtils from "../../../utils/AutoDiscoveryUtils";
 import AuthPage from "../../views/auth/AuthPage";
 import PlatformPeg from "../../../PlatformPeg";
+import SdkConfig from "../../../SdkConfig";
 import SettingsStore from "../../../settings/SettingsStore";
 import { UIFeature } from "../../../settings/UIFeature";
 import { type IMatrixClientCreds } from "../../../utils/createMatrixClient";
@@ -33,6 +35,7 @@ import { type ValidatedServerConfig } from "../../../utils/ValidatedServerConfig
 import { filterBoolean } from "../../../utils/arrays";
 import { startOAuthLogin } from "../../../utils/oauth/authorize";
 import { ModuleApi } from "../../../modules/Api.ts";
+import { ManagedSignIn } from "./ManagedLogin";
 
 interface IProps {
     serverConfig: ValidatedServerConfig;
@@ -376,6 +379,7 @@ class LoginComponent extends React.PureComponent<IProps, IState> {
                     this.setState({
                         errorText: messageForConnectionError(err, this.props.serverConfig),
                         loginIncorrect: false,
+                        flows: undefined,
                     });
                 },
             )
@@ -470,6 +474,20 @@ class LoginComponent extends React.PureComponent<IProps, IState> {
     };
 
     public render(): React.ReactNode {
+        const provider = SdkConfig.get("company_chat_sso");
+        if (provider) {
+            return (
+                <ManagedSignIn
+                    provider={provider}
+                    flows={this.state.flows}
+                    client={this.loginLogic?.createTemporaryClient()}
+                    fragmentAfterLogin={this.props.fragmentAfterLogin}
+                    busy={this.isBusy() || !!this.props.isSyncing || !this.loginLogic}
+                    onRetry={() => void this.initLoginLogic(this.props.serverConfig)}
+                />
+            );
+        }
+
         const loader =
             this.isBusy() && !this.state.busyLoggingIn ? (
                 <div className="mx_Login_loader">

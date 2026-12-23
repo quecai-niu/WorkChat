@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright (C) 2025 Element Creations Ltd
 Copyright 2024 New Vector Ltd.
 Copyright 2023 The Matrix.org Foundation C.I.C.
@@ -42,6 +43,11 @@ import RoomAvatar from "../../avatars/RoomAvatar";
 import { formatCount } from "../../../../utils/FormattingUtils.ts";
 import PosthogTrackers from "../../../../PosthogTrackers.ts";
 import { VideoRoomChatButton } from "./VideoRoomChatButton.tsx";
+import { HistoryButton } from "./HistoryButton.tsx";
+import { GroupHeaderNumber, GroupInviteButton } from "../../dialogs/GroupInviteDialog";
+import { isManagedGroup } from "../../../../viewmodels/GroupInviteViewModel";
+import { CaptureButton } from "./CaptureButton.tsx";
+import SdkConfig from "../../../../SdkConfig";
 import { RoomKnocksBar } from "../RoomKnocksBar.tsx";
 import { isVideoRoom as calcIsVideoRoom } from "../../../../utils/video-rooms.ts";
 import { notificationLevelToIndicator } from "../../../../utils/notifications.ts";
@@ -299,6 +305,13 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
     return (
         <>
             {extraButtons}
+            {SdkConfig.get("company_chat") && room.getMyMembership() === "join" && (
+                <>
+                    {isManagedGroup(room) && <GroupInviteButton room={room} />}
+                    <HistoryButton key={room.roomId} room={room} />
+                    {window.electron?.saveChatWindow && <CaptureButton room={room} />}
+                </>
+            )}
 
             {isViewingCall && <CallGuestLinkButton room={room} />}
 
@@ -517,11 +530,17 @@ export default function RoomHeader({
 
                             {isRoomEncrypted && historyVisibilityIcon(historyVisibility)}
                         </Text>
+                        {isManagedGroup(room) && <GroupHeaderNumber key={room.roomId} room={room} />}
                     </Box>
                 </button>
                 {/* If the room is local-only then we don't want to show any additional buttons, as it won't work */}
                 {room instanceof LocalRoom === false && <RoomHeaderButtons room={room} extraButtons={extraButtons} />}
             </Flex>
+            {SdkConfig.get("company_chat") && (
+                <Text as="div" size="sm" role="note" className="mx_RoomHeader_captureReminder">
+                    {_t("company_chat|capture_reminder")}
+                </Text>
+            )}
             {askToJoinEnabled && <RoomKnocksBar room={room} />}
         </CurrentRightPanelPhaseContextProvider>
     );

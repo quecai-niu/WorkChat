@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2019-2023 The Matrix.org Foundation C.I.C.
 Copyright 2018, 2019 New Vector Ltd
@@ -68,6 +69,7 @@ import RightPanel from "./RightPanel";
 import { type ScrollState } from "../../stores/RoomScrollStateStore";
 import WidgetEchoStore from "../../stores/WidgetEchoStore";
 import SettingsStore from "../../settings/SettingsStore";
+import SdkConfig from "../../SdkConfig";
 import { Layout } from "../../settings/enums/Layout";
 import AccessibleButton, { type ButtonEvent } from "../views/elements/AccessibleButton";
 import { TimelineRenderingType, MainSplitContentType } from "../../contexts/RoomContext";
@@ -2592,7 +2594,11 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         }
 
         let messagePanel: JSX.Element | undefined;
-        if (!isRoomEncryptionLoading && SettingsStore.getValue("feature_new_timeline")) {
+        if (
+            !isRoomEncryptionLoading &&
+            !SdkConfig.get("company_chat") &&
+            SettingsStore.getValue("feature_new_timeline")
+        ) {
             // New MVVM timeline behind the Labs flag. It manages its own scrolling, read
             // receipts and read marker, so none of TimelinePanel's plumbing is mounted.
             // The `messagePanel` ref stays null; every RoomView use of it is null-guarded.
@@ -2623,11 +2629,11 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                         ref={this.gatherTimelinePanelRef}
                         timelineSet={this.state.room.getUnfilteredTimelineSet()}
                         showReadReceipts={this.state.showReadReceipts}
-                        manageReadReceipts={!this.state.isPeeking}
+                        manageReadReceipts={!this.state.isPeeking && !SdkConfig.get("company_chat")}
                         sendReadReceiptOnLoad={
                             !this.state.wasContextSwitch && this.props.enableReadReceiptsAndMarkersOnActivity
                         }
-                        manageReadMarkers={!this.state.isPeeking}
+                        manageReadMarkers={!this.state.isPeeking && !SdkConfig.get("company_chat")}
                         hidden={hideMessagePanel}
                         highlightedEventId={highlightedEventId}
                         eventId={this.state.initialEventId}

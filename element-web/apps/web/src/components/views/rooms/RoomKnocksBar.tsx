@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2023 Nordeck IT + Consulting GmbH
 
@@ -15,6 +16,7 @@ import { isKnockJoinRule } from "../../../utils/room/isKnockJoinRule";
 import dis from "../../../dispatcher/dispatcher";
 import { useTypedEventEmitterState } from "../../../hooks/useEventEmitter";
 import { _t } from "../../../languageHandler";
+import { displayUsername } from "../../../stores/Usernames";
 import Modal from "../../../Modal";
 import MemberAvatar from "../avatars/MemberAvatar";
 import ErrorDialog from "../dialogs/ErrorDialog";
@@ -105,7 +107,7 @@ export const RoomKnocksBar: FC<{ room: Room }> = ({ room }) => {
                 </AccessibleButton>
             </>
         );
-        names = `${knockMembers[0].name} (${knockMembers[0].userId})`;
+        names = `${knockMembers[0].name} (${displayUsername(knockMembers[0].userId)})`;
         link = knockMembers[0].events.member?.getContent().reason && (
             <AccessibleButton
                 className="mx_RoomKnocksBar_link"

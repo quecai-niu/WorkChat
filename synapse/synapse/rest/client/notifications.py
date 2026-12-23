@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -31,6 +32,7 @@ from synapse.http.server import HttpServer
 from synapse.http.servlet import RestServlet, parse_integer, parse_string
 from synapse.http.site import SynapseRequest
 from synapse.types import JsonDict
+from synapse.visibility import filter_and_transform_events_for_client
 
 from ...api.errors import SynapseError
 from ._base import client_patterns
@@ -52,6 +54,9 @@ class NotificationsServlet(RestServlet):
         self.auth = hs.get_auth()
         self.clock = hs.get_clock()
         self._event_serializer = hs.get_event_client_serializer()
+        self._managed_storage = (
+            hs.get_storage_controllers() if hs.config.retention.managed_history else None
+        )
 
     async def on_GET(self, request: SynapseRequest) -> tuple[int, JsonDict]:
         requester = await self.auth.get_user_by_req(request)
@@ -92,6 +97,18 @@ class NotificationsServlet(RestServlet):
 
         notif_event_ids = [pa.event_id for pa in push_actions]
         notif_events = await self.store.get_events(notif_event_ids)
+        if self._managed_storage is not None:
+            # Notification history must respect the same room policy as /sync,
+            # including notifications queued before a room was cleared.
+            visible = await filter_and_transform_events_for_client(
+                self._managed_storage, user_id, list(notif_events.values())
+            )
+            filtered = {item.event.event_id: item for item in visible}
+        else:
+            filtered = {
+                eid: FilteredEvent(event=event, membership=None)
+                for eid, event in notif_events.items()
+            }
 
         returned_push_actions = []
 
@@ -104,6 +121,10 @@ class NotificationsServlet(RestServlet):
         now = self.clock.time_msec()
 
         for pa in push_actions:
+            # Advance even when a whole page has expired.
+            next_token = str(pa.stream_ordering)
+            if pa.event_id not in filtered:
+                continue
             returned_pa = {
                 "room_id": pa.room_id,
                 "profile_tag": pa.profile_tag,
@@ -111,7 +132,7 @@ class NotificationsServlet(RestServlet):
                 "ts": pa.received_ts,
                 "event": (
                     await self._event_serializer.serialize_event(
-                        FilteredEvent(event=notif_events[pa.event_id], membership=None),
+                        filtered[pa.event_id],
                         now,
                         config=serialize_options,
                     )
@@ -128,7 +149,6 @@ class NotificationsServlet(RestServlet):
                     receipt["stream_ordering"],
                 ) >= (pa.topological_ordering, pa.stream_ordering)
             returned_push_actions.append(returned_pa)
-            next_token = str(pa.stream_ordering)
 
         return 200, {"notifications": returned_push_actions, "next_token": next_token}
 

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015-2021 The Matrix.org Foundation C.I.C.
 
@@ -16,6 +17,7 @@ import { AskToJoinIcon } from "@vector-im/compound-design-tokens/assets/web/icon
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
 import dis from "../../../dispatcher/dispatcher";
 import { _t } from "../../../languageHandler";
+import { displayUsername } from "../../../stores/Usernames";
 import SdkConfig from "../../../SdkConfig";
 import IdentityAuthClient from "../../../IdentityAuthClient";
 import InviteReason from "../elements/InviteReason";
@@ -504,7 +506,9 @@ class RoomPreviewBar extends React.Component<IProps, IState> {
                         {inviteMember && (
                             <>
                                 <br />
-                                <span className="mx_RoomPreviewBar_inviter_mxid">{inviteMember.userId}</span>
+                                <span className="mx_RoomPreviewBar_inviter_mxid">
+                                    {displayUsername(inviteMember.userId)}
+                                </span>
                             </>
                         )}
                     </>

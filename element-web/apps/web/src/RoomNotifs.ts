@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2016-2019 , 2023 The Matrix.org Foundation C.I.C.
 
@@ -19,6 +20,7 @@ import { KnownMembership } from "matrix-js-sdk/src/types";
 
 import type { IPushRule, Room, MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { NotificationLevel } from "./stores/notifications/NotificationLevel";
+import { managedBadgeDiscount } from "./stores/MessageReadStore";
 import { doesRoomHaveUnreadMessages, doesRoomOrThreadHaveUnreadMessages } from "./Unread";
 import { EffectiveMembership, getEffectiveMembership, isKnockDenied } from "./utils/membership";
 import SettingsStore from "./settings/SettingsStore";
@@ -103,7 +105,8 @@ export function getUnreadNotificationCount(
     threadId?: string,
 ): number {
     const getCountShownForRoom = (r: Room, type: NotificationCountType): number => {
-        return includeThreads ? r.getUnreadNotificationCount(type) : r.getRoomUnreadNotificationCount(type);
+        const count = includeThreads ? r.getUnreadNotificationCount(type) : r.getRoomUnreadNotificationCount(type);
+        return count - managedBadgeDiscount(r, type);
     };
 
     let notificationCount = !!threadId

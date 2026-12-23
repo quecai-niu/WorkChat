@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
  * Copyright 2026 Element Creations Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -30,6 +31,7 @@ import { mkEvent, tearDownAfterTest } from "test-utils";
 
 import { NotificationLevel } from "../../../../stores/notifications/NotificationLevel";
 import { TimelineRenderingType } from "../../../../contexts/RoomContext";
+import SdkConfig from "../../../../SdkConfig";
 import { MessagePreviewStore } from "../../../../stores/message-preview";
 import defaultDispatcher from "../../../../dispatcher/dispatcher";
 import PosthogTrackers from "../../../../PosthogTrackers";
@@ -445,6 +447,20 @@ describe("ThreadMessagePreviewViewModel", () => {
         expect(vm.getSnapshot().previewContent).toBeUndefined();
         expect(vm.getSnapshot().previewTooltip).toBeUndefined();
         expect(vm.getSnapshot().showDisplayName).toBe(true);
+    });
+
+    it("keeps the last reply out of managed room summaries while retaining list and notification previews", async () => {
+        vi.spyOn(SdkConfig, "get").mockImplementation((key: string) => key === "company_chat");
+        const { vm } = makePreviewVm();
+        tearDownAfterTest(vm);
+        expect(vm.getSnapshot().isVisible).toBe(false);
+        for (const type of [TimelineRenderingType.ThreadsList, TimelineRenderingType.Notification]) {
+            vm.setTimelineRenderingType(type);
+            await waitFor(() => expect(vm.getSnapshot().isVisible).toBe(true));
+            vm.setTimelineRenderingType(TimelineRenderingType.Room);
+            expect(vm.getSnapshot().isVisible).toBe(false);
+            expect(vm.getSnapshot().previewContent).toBeUndefined();
+        }
     });
 
     it("renders the latest reply preview", async () => {

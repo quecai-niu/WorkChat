@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2024 The Matrix.org Foundation C.I.C.
 
@@ -38,7 +39,7 @@ describe("<LoginSplashView />", () => {
         const onLogoutClick = vi.fn();
         const rendered = getComponent({ onLogoutClick });
         expect(onLogoutClick).not.toHaveBeenCalled();
-        rendered.getByRole("button", { name: "Logout" }).click();
+        rendered.getByRole("button", { name: "Sign out" }).click();
         expect(onLogoutClick).toHaveBeenCalled();
     });
 });

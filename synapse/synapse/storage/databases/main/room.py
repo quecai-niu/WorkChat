@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -1101,6 +1102,20 @@ class RoomWorkerStore(CacheInvalidationWorkerStore):
         # the client.
         if not self.config.retention.retention_enabled:
             return RetentionPolicy()
+
+        if self.config.retention.managed_history:
+            # Updated in the same transaction as the retention event. The
+            # normal retention event invalidation also evicts this cache.
+            row = await self.db_pool.simple_select_one(
+                table="company.history",
+                keyvalues={"room_id": room_id},
+                retcols=("before_ms", "lifetime_ms"),
+                allow_none=True,
+                desc="get_managed_room_history",
+            )
+            if row is None:
+                return RetentionPolicy()
+            return RetentionPolicy(max_lifetime=row[1], cleared_before_ms=row[0])
 
         def get_retention_policy_for_room_txn(
             txn: LoggingTransaction,

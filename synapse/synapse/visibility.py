@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -625,6 +626,12 @@ def _check_filter_send_to_client(
     # event, as MSC1763 states that retention is only considered for non-state
     # events.
     if not event.is_state():
+        if (
+            retention_policy.cleared_before_ms
+            and event.origin_server_ts < retention_policy.cleared_before_ms
+        ):
+            return _CheckFilter.DENIED
+
         max_lifetime = retention_policy.max_lifetime
 
         if max_lifetime is not None:

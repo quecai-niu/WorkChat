@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright (C) 2025 Element Creations Ltd
 Copyright 2024, 2025 New Vector Ltd.
 Copyright 2023 The Matrix.org Foundation C.I.C.
@@ -129,9 +130,22 @@ describe("RoomHeader", () => {
         SettingsStore.reset();
     });
 
-    it("renders the room header", () => {
-        const { container } = render(<RoomHeader room={room} />, getWrapper());
-        expect(container).toHaveTextContent(ROOM_ID);
+    it("renders the room header", async () => {
+        render(<RoomHeader room={room} />, getWrapper());
+        expect(await screen.findByRole("heading", { name: ROOM_ID })).toBeVisible();
+        expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    });
+
+    it("shows a non-interactive sharing reminder in managed chats", async () => {
+        SdkConfig.put({ company_chat: true });
+        try {
+            render(<RoomHeader room={room} />, getWrapper());
+            expect(await screen.findByRole("note")).toHaveTextContent(
+                "Please do not take screenshots, photograph the screen or share chat content.",
+            );
+        } finally {
+            SdkConfig.put({});
+        }
     });
 
     it("opens the room summary", async () => {

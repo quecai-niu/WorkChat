@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2023 The Matrix.org Foundation C.I.C.
 
@@ -74,7 +75,7 @@ describe("LogoutDialog", () => {
     it("shows a regular dialog when crypto is disabled", async () => {
         vi.mocked(mockClient.getCrypto).mockReturnValue(undefined);
         const rendered = renderComponent();
-        await rendered.findByText("Are you sure you want to remove this device?");
+        await rendered.findByText("Are you sure you want to sign out?");
         expect(rendered.container).toMatchSnapshot();
     });
 
@@ -87,14 +88,14 @@ describe("LogoutDialog", () => {
 
         it("reminds the user to check their recovery key", async () => {
             const rendered = renderComponent();
-            await rendered.findByText("Make sure you have access to your recovery key before removing this device");
+            await rendered.findByText("Make sure you have access to your recovery key before signing out");
             expect(rendered.container).toMatchSnapshot();
         });
 
         it("logs out on continue", async () => {
             const onFinished = vi.fn();
             renderComponent({ onFinished });
-            fireEvent.click(await screen.findByRole("button", { name: "Continue to remove this device" }));
+            fireEvent.click(await screen.findByRole("button", { name: "Continue signing out" }));
             expect(dispatch.dispatch).toHaveBeenCalledWith({ action: "logout" });
             expect(onFinished).toHaveBeenCalledWith(true);
         });
@@ -264,7 +265,7 @@ describe("LogoutDialog", () => {
             await startFromRecoverySetUp();
             fireEvent.click(await screen.findByRole("button", { name: "Stub cancel" }));
             await expect(
-                screen.findByText("Make sure you have access to your recovery key before removing this device"),
+                screen.findByText("Make sure you have access to your recovery key before signing out"),
             ).resolves.toBeVisible();
         });
 
@@ -282,14 +283,14 @@ describe("LogoutDialog", () => {
             fireEvent.click(await screen.findByRole("button", { name: "Stub finish" }));
             await expect(screen.findByText("Your backup is now fully set up")).resolves.toBeVisible();
             expect(screen.queryByText("Your new recovery key is now active")).not.toBeInTheDocument();
-            expect(screen.getByRole("button", { name: "Continue to remove this device" })).toBeVisible();
+            expect(screen.getByRole("button", { name: "Continue signing out" })).toBeVisible();
         });
 
         it("logs out after the new key is active", async () => {
             const onFinished = vi.fn();
             await startFromRecoverySetUp(onFinished);
             fireEvent.click(await screen.findByRole("button", { name: "Stub finish" }));
-            fireEvent.click(await screen.findByRole("button", { name: "Continue to remove this device" }));
+            fireEvent.click(await screen.findByRole("button", { name: "Continue signing out" }));
             expect(dispatch.dispatch).toHaveBeenCalledWith({ action: "logout" });
             expect(onFinished).toHaveBeenCalledWith(true);
         });
@@ -326,7 +327,7 @@ describe("LogoutDialog", () => {
             await startCheck();
             fireEvent.click(await screen.findByRole("button", { name: "Stub go back" }));
             await expect(
-                screen.findByText("Make sure you have access to your recovery key before removing this device"),
+                screen.findByText("Make sure you have access to your recovery key before signing out"),
             ).resolves.toBeVisible();
         });
 

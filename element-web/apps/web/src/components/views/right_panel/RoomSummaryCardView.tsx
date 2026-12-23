@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024, 2025 New Vector Ltd.
 Copyright 2020 The Matrix.org Foundation C.I.C.
 
@@ -42,6 +43,8 @@ import { JoinRule, type Room } from "matrix-js-sdk/src/matrix";
 import { Box, Flex, HistoryVisibilityBadge, LinkedText, StatusTextView } from "@element-hq/web-shared-components";
 
 import BaseCard from "./BaseCard.tsx";
+import { isManagedGroup } from "../../../viewmodels/GroupInviteViewModel";
+import { openGroupInvite } from "../dialogs/GroupInviteDialog";
 import { _t } from "../../../languageHandler";
 import RoomAvatar from "../avatars/RoomAvatar";
 import { E2EStatus } from "../../../utils/ShieldUtils.ts";
@@ -280,7 +283,15 @@ const RoomSummaryCardView: React.FC<IProps> = ({
 
                 <Separator />
 
-                <MenuItem Icon={LinkIcon} label={_t("action|copy_link")} onSelect={vm.onShareRoomClick} />
+                {isManagedGroup(room) ? (
+                    <MenuItem
+                        Icon={LinkIcon}
+                        label={_t("company_chat|group_title")}
+                        onSelect={() => openGroupInvite(room)}
+                    />
+                ) : (
+                    <MenuItem Icon={LinkIcon} label={_t("action|copy_link")} onSelect={vm.onShareRoomClick} />
+                )}
 
                 {!vm.isVideoRoom && (
                     <>

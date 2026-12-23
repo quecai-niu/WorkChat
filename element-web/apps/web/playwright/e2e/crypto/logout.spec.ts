@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2024 The Matrix.org Foundation C.I.C.
 
@@ -25,7 +26,7 @@ test.describe("Logout tests", () => {
         const locator = await app.settings.openUserMenu();
 
         await locator.getByRole("menuitem", { name: "All settings", exact: true }).click();
-        await page.getByRole("button", { name: "Remove this device", exact: true }).click();
+        await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
         const currentDialogLocator = page.locator(".mx_Dialog");
 
@@ -44,13 +45,13 @@ test.describe("Logout tests", () => {
 
         const locator = await app.settings.openUserMenu();
         await locator.getByRole("menuitem", { name: "All settings", exact: true }).click();
-        await page.getByRole("button", { name: "Remove this device", exact: true }).click();
+        await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
         const currentDialogLocator = page.locator(".mx_Dialog");
 
         await expect(
             currentDialogLocator.getByRole("heading", {
-                name: "Make sure you have access to your recovery key before removing this device",
+                name: "Make sure you have access to your recovery key before signing out",
             }),
         ).toBeVisible();
     });
@@ -62,7 +63,7 @@ test.describe("Logout tests", () => {
 
         const locator = await app.settings.openUserMenu();
         await locator.getByRole("menuitem", { name: "All settings", exact: true }).click();
-        await page.getByRole("button", { name: "Remove this device", exact: true }).click();
+        await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
         const currentDialogLocator = page.locator(".mx_Dialog");
 
@@ -74,9 +75,9 @@ test.describe("Logout tests", () => {
     test("Get a recovery key without leaving the logout dialog", async ({ page, app }) => {
         const locator = await app.settings.openUserMenu();
         await locator.getByRole("menuitem", { name: "All settings", exact: true }).click();
-        await page.getByRole("button", { name: "Remove this device", exact: true }).click();
+        await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
-        const dialog = page.getByRole("dialog", { name: "Remove this device" });
+        const dialog = page.getByRole("dialog", { name: "Sign out" });
         await dialog.getByRole("button", { name: "Create recovery key" }).click();
 
         const recoveryKey = await dialog.getByTestId("recoveryKey").innerText();
@@ -85,16 +86,16 @@ test.describe("Logout tests", () => {
         await dialog.getByRole("button", { name: "Finish set up" }).click();
         await expect(dialog.getByRole("heading", { name: "Your backup is now fully set up" })).toBeVisible();
 
-        await dialog.getByRole("button", { name: "Continue to remove this device" }).click();
+        await dialog.getByRole("button", { name: "Continue signing out" }).click();
         await expect(page.getByRole("heading", { name: "Be in your element" })).toBeVisible();
     });
 
     test("Logout dialog is not closed by clicking the background", async ({ page, app }) => {
         const locator = await app.settings.openUserMenu();
         await locator.getByRole("menuitem", { name: "All settings", exact: true }).click();
-        await page.getByRole("button", { name: "Remove this device", exact: true }).click();
+        await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
-        const dialog = page.getByRole("dialog", { name: "Remove this device" });
+        const dialog = page.getByRole("dialog", { name: "Sign out" });
         await dialog.getByRole("button", { name: "Create recovery key" }).click();
         await expect(dialog.getByText("Save your recovery key somewhere safe")).toBeVisible();
 
@@ -117,9 +118,9 @@ test.describe("Logout tests", () => {
 
         const locator = await app.settings.openUserMenu();
         await locator.getByRole("menuitem", { name: "All settings", exact: true }).click();
-        await page.getByRole("button", { name: "Remove this device", exact: true }).click();
+        await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
-        const dialog = page.getByRole("dialog", { name: "Remove this device" });
+        const dialog = page.getByRole("dialog", { name: "Sign out" });
         await dialog.getByRole("button", { name: "Check your recovery key" }).click();
 
         await dialog.getByRole("textbox").fill("not my recovery key");
@@ -130,7 +131,7 @@ test.describe("Logout tests", () => {
         await dialog.getByRole("button", { name: "Continue" }).click();
         await expect(dialog.getByRole("heading", { name: "Your recovery key is active" })).toBeVisible();
 
-        await dialog.getByRole("button", { name: "Continue to remove this device" }).click();
+        await dialog.getByRole("button", { name: "Continue signing out" }).click();
         await expect(page.getByRole("heading", { name: "Be in your element" })).toBeVisible();
     });
 });

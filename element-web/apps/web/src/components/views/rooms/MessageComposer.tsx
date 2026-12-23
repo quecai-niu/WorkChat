@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2015-2022 The Matrix.org Foundation C.I.C.
 
@@ -29,6 +30,7 @@ import Stickerpicker from "./Stickerpicker";
 import { makeRoomPermalink, type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import E2EIcon from "./E2EIcon";
 import SettingsStore from "../../../settings/SettingsStore";
+import SdkConfig from "../../../SdkConfig";
 import { aboveLeftOf, type MenuProps } from "../../structures/ContextMenu";
 import ReplyPreview from "./ReplyPreview";
 import { UserIdentityWarning } from "./UserIdentityWarning";
@@ -385,6 +387,8 @@ export class MessageComposer extends React.Component<IProps, IState> {
         } else {
             if (this.props.e2eStatus) {
                 return _t("composer|placeholder_encrypted");
+            } else if (SdkConfig.get("company_chat")) {
+                return _t("company_chat|placeholder");
             } else {
                 return _t("composer|placeholder");
             }

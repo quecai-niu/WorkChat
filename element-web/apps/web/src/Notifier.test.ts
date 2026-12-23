@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2022 The Matrix.org Foundation C.I.C.
 
@@ -51,6 +52,7 @@ import { waitFor } from "test-utils-rtl";
 
 import type BasePlatform from "./BasePlatform";
 import Notifier, { NOTIFICATION_SOUND_THROTTLE_MS } from "./Notifier";
+import SdkConfig from "./SdkConfig";
 import SettingsStore from "./settings/SettingsStore";
 import ToastStore from "./stores/ToastStore";
 import {
@@ -989,6 +991,20 @@ describe("Notifier", () => {
                     sound: true,
                 },
             });
+        });
+
+        it("requests desktop attention for new managed messages independently of sound and recent activity", () => {
+            const config = vi.spyOn(SdkConfig, "get").mockReturnValueOnce(true);
+            try {
+                mockClient.getPushActionsForEvent.mockReturnValue({ notify: true, tweaks: {} });
+                notifier.evaluateEvent(testEvent);
+                expect(MockPlatform.loudNotification).toHaveBeenCalledWith(testEvent, testRoom);
+                mockClient.getPushActionsForEvent.mockReturnValue({ notify: false, tweaks: {} });
+                notifier.evaluateEvent(testEvent);
+                expect(MockPlatform.loudNotification).toHaveBeenCalledTimes(1);
+            } finally {
+                config.mockRestore();
+            }
         });
 
         it("should show a pop-up", () => {

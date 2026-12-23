@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2016-2023 The Matrix.org Foundation C.I.C.
 
@@ -15,6 +16,7 @@ import { ReadMarker, TimelineSeparator, type EventTileRenderingMode } from "@ele
 import shouldHideEvent from "../../shouldHideEvent";
 import { formatDate, wantsDateSeparator } from "../../DateUtils";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
+import SdkConfig from "../../SdkConfig";
 import SettingsStore from "../../settings/SettingsStore";
 import RoomContext, { TimelineRenderingType } from "../../contexts/RoomContext";
 import { Layout } from "../../settings/enums/Layout";
@@ -460,6 +462,13 @@ export default class MessagePanel extends React.Component<IProps, IState> {
 
     // TODO: Implement granular (per-room) hide options
     public shouldShowEvent(ev: WrappedEvent, forceHideEvents = false): boolean {
+        if (
+            SdkConfig.get("company_chat") &&
+            ev.event.getUnsigned().redacted_because?.event_id === "$synthetic_redaction"
+        ) {
+            return false;
+        }
+
         if (this.props.hideThreadedMessages && this.props.room) {
             const { shouldLiveInRoom } = this.props.room.eventShouldLiveIn(ev.event, this.props.events);
             if (!shouldLiveInRoom) {

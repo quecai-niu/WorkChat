@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2024 The Matrix.org Foundation C.I.C.
 
@@ -241,7 +242,7 @@ describe("ProfileSettings", () => {
 
         renderProfileSettings(toastRack, client);
 
-        const signOutButton = await screen.findByText("Remove this device");
+        const signOutButton = await screen.findByText("Sign out");
         await userEvent.click(signOutButton);
 
         expect(modalSpy).toHaveBeenCalled();
@@ -264,7 +265,7 @@ describe("ProfileSettings", () => {
 
         renderProfileSettings(toastRack, client);
 
-        const signOutButton = await screen.findByText("Remove this device");
+        const signOutButton = await screen.findByText("Sign out");
         await userEvent.click(signOutButton);
 
         expect(Modal.createDialog).toHaveBeenCalled();

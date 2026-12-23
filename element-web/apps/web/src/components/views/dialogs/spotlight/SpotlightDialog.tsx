@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2021-2023 The Matrix.org Foundation C.I.C.
 
@@ -41,7 +42,13 @@ import {
     LinkIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 
+import { useCreateAutoDisposedViewModel, useViewModel } from "@element-hq/web-shared-components";
+
 import { isKnockJoinRule } from "../../../../utils/room/isKnockJoinRule";
+import SdkConfig from "../../../../SdkConfig";
+import Modal from "../../../../Modal";
+import { GroupInviteViewModel, type GroupSource, parseGroupSearch } from "../../../../viewmodels/GroupInviteViewModel";
+import { GroupInviteDialog } from "../GroupInviteDialog";
 import { KeyBindingAction } from "../../../../accessibility/KeyboardShortcuts";
 import {
     findNextSiblingElement,
@@ -61,6 +68,7 @@ import { useProfileInfo } from "../../../../hooks/useProfileInfo";
 import { usePublicRoomDirectory } from "../../../../hooks/usePublicRoomDirectory";
 import { useSpaceResults } from "../../../../hooks/useSpaceResults";
 import { useUserDirectory } from "../../../../hooks/useUserDirectory";
+import { displayUsername, isUsername, nickname, useUsername } from "../../../../stores/Usernames";
 import { getKeyBindingsManager } from "../../../../KeyBindingsManager";
 import { _t } from "../../../../languageHandler";
 import { MatrixClientPeg } from "../../../../MatrixClientPeg";
@@ -107,6 +115,62 @@ interface IProps {
     initialText?: string;
     initialFilter?: Filter;
     onFinished(this: void): void;
+}
+
+function Username({ id }: { id: string }): string {
+    return useUsername(id);
+}
+
+function GroupResult({ source, onFinished }: { source: GroupSource; onFinished: () => void }): JSX.Element {
+    const vm = useCreateAutoDisposedViewModel(() => new GroupInviteViewModel(source));
+    const { invitation, failure } = useViewModel(vm);
+    // Do not query the server with the first nine digits while a user is typing a ten-digit account.
+    useEffect(() => {
+        const timer = window.setTimeout(vm.refresh, 300);
+        return () => window.clearTimeout(timer);
+    }, [vm]);
+    const open = (): void => {
+        onFinished();
+        Modal.createDialog(GroupInviteDialog, { source });
+    };
+    return (
+        <div className="mx_SpotlightDialog_section mx_SpotlightDialog_results" role="group">
+            <h4>{_t("company_chat|group_search")}</h4>
+            <Option id="mx_SpotlightDialog_groupNumber" onClick={failure === "unavailable" ? null : open}>
+                <span className="mx_GroupSearch_avatar">
+                    {invitation?.avatar ? <img alt="" src={"data:image/png;base64," + invitation.avatar} /> : <GroupIcon />}
+                </span>
+                {invitation ? (
+                    <>
+                        <span className="mx_GroupSearch_details">
+                            <strong dir="auto">{invitation.name}</strong>
+                            <span>
+                                {_t("company_chat|group_number", { number: invitation.number })}
+                                {invitation.count !== undefined && (
+                                    <> · {_t("company_chat|group_count", { size: invitation.count })}</>
+                                )}
+                            </span>
+                        </span>
+                        <span className="mx_GroupSearch_action">
+                            {invitation.status === "joined"
+                                ? _t("company_chat|group_open")
+                                : invitation.status !== "ready"
+                                  ? _t("company_chat|group_view")
+                                  : invitation.mode === "direct"
+                                    ? _t("company_chat|group_join")
+                                    : _t("company_chat|group_apply")}
+                        </span>
+                    </>
+                ) : failure === "unavailable" ? (
+                    source.number ? _t("company_chat|group_not_found") : _t("company_chat|group_closed")
+                ) : failure ? (
+                    _t("company_chat|group_network")
+                ) : (
+                    _t("company_chat|loading")
+                )}
+            </Option>
+        </div>
+    );
 }
 
 function nodeIsForRecentlyViewed(node?: HTMLElement): boolean {
@@ -338,9 +402,13 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
         return compareMembers(activityScores, memberScores);
     }, [cli]);
 
-    const ownInviteLink = makeUserPermalink(cli.getUserId()!);
+    const ownUsername = displayUsername(cli.getUserId()!);
+    const ownInviteLink = isUsername(ownUsername) ? ownUsername : makeUserPermalink(cli.getUserId()!);
     const [inviteLinkCopied, setInviteLinkCopied] = useState<boolean>(false);
     const trimmedQuery = useMemo(() => query.trim(), [query]);
+    const managed = !!SdkConfig.get("company_chat");
+    const groupSearch =
+        managed && (filter === null || filter === Filter.PublicRooms) ? parseGroupSearch(cli, trimmedQuery) : undefined;
 
     const [supportsSpaceFiltering, setSupportsSpaceFiltering] = useState(true); // assume it does until we find out it doesn't
     useEffect(() => {
@@ -376,11 +444,12 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
         [trimmedQuery, filter],
     );
     useDebouncedCallback(
-        filter === Filter.PublicRooms || filter === Filter.PublicSpaces,
+        !groupSearch && (filter === Filter.PublicRooms || filter === Filter.PublicSpaces),
         searchPublicRooms,
         searchParams,
     );
-    useDebouncedCallback(filter === Filter.People, searchPeople, searchParams);
+    const showPeople = filter === Filter.People || (filter === null && isUsername(trimmedQuery));
+    useDebouncedCallback(showPeople, searchPeople, searchParams);
     useDebouncedCallback(filter === Filter.People, searchProfileInfo, searchParams);
 
     // Public rooms are only shown under their own filters. Leaving them out otherwise means that a search still
@@ -461,6 +530,11 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                     // If the room is a DM with a user that is part of the user directory search results,
                     // we can assume the user is a relevant result, so include the DM with them too.
                     const userId = DMRoomMap.shared().getUserIdForRoomId(entry.room.roomId);
+                    if (isUsername(trimmedQuery) && userId) {
+                        if (displayUsername(userId) !== trimmedQuery) return;
+                        results[entry.section].push(entry);
+                        return;
+                    }
                     if (!userDirectorySearchResults.some((user) => user.userId === userId)) {
                         if (
                             !entry.room.normalizedName?.includes(normalizedQuery) &&
@@ -471,7 +545,9 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                         }
                     }
                 } else if (isMemberResult(entry)) {
-                    if (!entry.alreadyFiltered && !entry.query?.some((q) => q.includes(lcQuery))) return; // bail, does not match query
+                    if (isUsername(trimmedQuery)) {
+                        if (displayUsername(entry.member.userId) !== trimmedQuery) return;
+                    } else if (!entry.alreadyFiltered && !entry.query?.some((q) => q.includes(lcQuery))) return;
                 } else if (isPublicRoomResult(entry)) {
                     if (!entry.query?.some((q) => q.includes(lcQuery))) return; // bail, does not match query
                 } else {
@@ -660,7 +736,9 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
     }
 
     let content: JSX.Element;
-    if (trimmedQuery || filter !== null) {
+    if (groupSearch) {
+        content = <GroupResult key={trimmedQuery} source={{ client: cli, ...groupSearch }} onFinished={onFinished} />;
+    } else if (trimmedQuery || filter !== null) {
         const resultMapper = (result: Result): JSX.Element => {
             if (isRoomResult(result)) {
                 const notification = RoomNotificationStateStore.instance.getRoomState(result.room);
@@ -696,6 +774,10 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                 );
             }
             if (isMemberResult(result)) {
+                const label = nickname(
+                    result.member.userId,
+                    result.member instanceof RoomMember ? result.member.rawDisplayName : result.member.name,
+                );
                 return (
                     <Option
                         id={`mx_SpotlightDialog_button_result_${result.member.userId}`}
@@ -704,25 +786,18 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                             void startDmOnFirstMessage(cli, [result.member]);
                             onFinished();
                         }}
-                        aria-label={
-                            result.member instanceof RoomMember ? result.member.rawDisplayName : result.member.name
-                        }
+                        aria-label={label}
                         aria-describedby={`mx_SpotlightDialog_button_result_${result.member.userId}_details`}
                     >
                         <SearchResultAvatar user={result.member} size={AVATAR_SIZE} />
-                        <span
-                            className="mx_SpotlightDialog_result_name"
-                            title={
-                                result.member instanceof RoomMember ? result.member.rawDisplayName : result.member.name
-                            }
-                        >
-                            {result.member instanceof RoomMember ? result.member.rawDisplayName : result.member.name}
+                        <span className="mx_SpotlightDialog_result_name" title={label}>
+                            {label}
                         </span>
                         <div
                             id={`mx_SpotlightDialog_button_result_${result.member.userId}_details`}
                             className="mx_SpotlightDialog_result_details"
                         >
-                            {result.member.userId}
+                            <Username id={result.member.userId} />
                         </div>
                     </Option>
                 );
@@ -832,7 +907,7 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
         }
 
         let suggestionsSection: JSX.Element | undefined;
-        if (results[Section.Suggestions].length && filter === Filter.People) {
+        if (results[Section.Suggestions].length && showPeople) {
             suggestionsSection = (
                 <div
                     className="mx_SpotlightDialog_section mx_SpotlightDialog_results"
@@ -987,7 +1062,9 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                 <div className="mx_SpotlightDialog_section mx_SpotlightDialog_hiddenResults" role="group">
                     <h4>{_t("spotlight_dialog|result_may_be_hidden_privacy_warning")}</h4>
                     <div className="mx_SpotlightDialog_otherSearches_messageSearchText">
-                        {_t("spotlight_dialog|cant_find_person_helpful_hint")}
+                        {isUsername(ownUsername)
+                            ? _t("settings|general|username") + " " + ownUsername
+                            : _t("spotlight_dialog|cant_find_person_helpful_hint")}
                     </div>
                     <TooltipOption
                         id="mx_SpotlightDialog_button_inviteLink"
@@ -1003,7 +1080,7 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                     >
                         <span className="mx_AccessibleButton mx_AccessibleButton_hasKind mx_AccessibleButton_kind_primary_outline">
                             <LinkIcon />
-                            {_t("spotlight_dialog|copy_link_text")}
+                            {isUsername(ownUsername) ? _t("action|copy") : _t("spotlight_dialog|copy_link_text")}
                         </span>
                     </TooltipOption>
                 </div>
@@ -1062,7 +1139,7 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
         let noResultsSection: JSX.Element | undefined;
         const hasResults =
             !!results[Section.People].length ||
-            (filter === Filter.People && !!results[Section.Suggestions].length) ||
+            (showPeople && !!results[Section.Suggestions].length) ||
             !!results[Section.Rooms].length ||
             !!results[Section.Spaces].length ||
             !!results[Section.PublicRoomsAndSpaces].length ||
@@ -1341,7 +1418,7 @@ const SpotlightDialog: React.FC<IProps> = ({ initialText = "", initialFilter = n
                         autoCapitalize="off"
                         autoCorrect="off"
                         spellCheck="false"
-                        placeholder={_t("action|search")}
+                        placeholder={managed && filter === null ? _t("company_chat|group_search_hint") : _t("action|search")}
                         value={query}
                         onChange={setQuery}
                         onKeyDown={onKeyDown}

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2018, 2019 , 2021 New Vector Ltd
 
@@ -84,6 +85,54 @@ contextBridge.exposeInMainWorld("electron", {
     // Logs
     async getMainProcessLogs(): Promise<string> {
         return ipcRenderer.invoke("getMainProcessLogs");
+    },
+
+    onGroupInvitePending(listener: () => void): () => void {
+        // The sign-in card may show a hint, but must not consume or forward the invitation.
+        let active = true;
+        const pending = (): void => {
+            if (active) listener();
+        };
+        ipcRenderer.on("workchat-group-ready", pending);
+        void ipcRenderer.invoke("workchat-group-invite").then((code) => {
+            if (code) pending();
+        });
+        return () => {
+            active = false;
+            ipcRenderer.off("workchat-group-ready", pending);
+        };
+    },
+
+    onGroupInvite(listener: (code: string) => void): () => void {
+        let active = true;
+        let last: string | undefined;
+        const read = async (): Promise<void> => {
+            const code: string | undefined = await ipcRenderer.invoke("workchat-group-invite");
+            if (!active || !code || last === code) return;
+            last = code;
+            listener(code);
+            await ipcRenderer.invoke("workchat-group-invite", code);
+            last = undefined;
+        };
+        ipcRenderer.on("workchat-group-ready", read);
+        void read();
+        return () => {
+            active = false;
+            ipcRenderer.off("workchat-group-ready", read);
+        };
+    },
+
+    async saveChatWindow(): Promise<boolean> {
+        return ipcRenderer.invoke("saveChatWindow");
+    },
+
+    onWindowsUpdate(listener: (message: string, percent: number | null) => void): () => void {
+        const display = (_event: IpcRendererEvent, message: string, percent: number | null): void => {
+            listener(message, percent);
+        };
+        ipcRenderer.on("workchat-update-status", display);
+        ipcRenderer.send("workchat-update-current");
+        return () => ipcRenderer.off("workchat-update-status", display);
     },
 
     // X.509 hardware-key IPC

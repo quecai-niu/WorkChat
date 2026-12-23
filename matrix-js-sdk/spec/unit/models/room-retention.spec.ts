@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -128,6 +129,23 @@ describe("RoomRetentionPolicy", () => {
     });
 
     describe("shouldEventBeRetained", () => {
+        it("clears loaded messages, retains room state and rejects late history after the timer is off", async () => {
+            const cutoff = Date.now();
+            const old = makeMessageEvent(cutoff - 1);
+            const fresh = makeMessageEvent(cutoff);
+            await room.addLiveEvents([old, fresh], { addToState: false });
+            const clear = makeRetentionStateEvent({ "com.company.before_ms": cutoff });
+            room.currentState.setStateEvents([clear]);
+            await flushPromises();
+            expect(old.isRedacted()).toBe(true);
+            expect(fresh.isRedacted()).toBe(false);
+            expect(removeEventsFromRoom).toHaveBeenCalledWith(ROOM_ID, [old.getId()]);
+            expect(getPolicy().shouldEventBeRetained(clear)).toBe(true);
+            room.currentState.setStateEvents([makeRetentionStateEvent({ "com.company.before_ms": cutoff - 10 })]);
+            expect(getPolicy().shouldEventBeRetained(makeMessageEvent(cutoff - 1))).toBe(false);
+            expect(getPolicy().shouldEventBeRetained(fresh)).toBe(true);
+        });
+
         it("retains all events when no policy is set", () => {
             expect(getPolicy().shouldEventBeRetained(makeMessageEvent(0))).toBe(true);
         });

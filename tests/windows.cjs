@@ -1,0 +1,513 @@
+// Windows 本机验收。只连接回环实验地址，在独立配置目录里使用已打包的界面和桌面代码。
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const https = require("node:https");
+const { randomUUID } = require("node:crypto");
+const { launch, expect } = require("./windows-app.cjs");
+
+const base = "https://127.0.0.1:18443";
+const mx = "/_matrix/client/v3";
+const company = "/_synapse/client/company";
+const ca = fs.readFileSync(".local/lab.crt");
+const users = JSON.parse(fs.readFileSync(".local/users.json", "utf8"));
+const profile = fs.mkdtempSync(path.resolve(".local", "windows-test-"));
+const saved = path.join(profile, "local.png");
+const tokens = new Map();
+
+async function api(user, endpoint, data, method = "POST") {
+    const headers = { "content-type": Buffer.isBuffer(data) ? "image/png" : "application/json" };
+    if (tokens.has(user)) headers.Authorization = "Bearer " + tokens.get(user);
+    return new Promise((resolve, reject) => {
+        const request = https.request(base + endpoint, { ca, headers, method, timeout: 15000 }, (response) => {
+            let body = "";
+            response.setEncoding("utf8");
+            response.on("data", (chunk) => { body += chunk; });
+            response.on("end", () => {
+                if (response.statusCode !== 200) return reject(new Error(endpoint + " HTTP " + response.statusCode));
+                try { resolve(JSON.parse(body)); } catch (error) { reject(error); }
+            });
+        });
+        request.on("error", reject);
+        request.on("timeout", () => request.destroy(new Error("请求超时")));
+        request.end(Buffer.isBuffer(data) ? data : data && JSON.stringify(data));
+    });
+}
+
+async function prepare() {
+    for (const user of ["alice", "bob", "carol", "auditor"]) {
+        const session = await api(user, mx + "/login", { type: "m.login.password", user, password: users[user] });
+        assert.equal(session.user_id, "@" + user + ":lab.test");
+        tokens.set(user, session.access_token);
+    }
+    const title = "验收" + Date.now();
+    const { room_id } = await api("alice", mx + "/createRoom", {
+        preset: "private_chat", name: title, invite: ["@bob:lab.test", "@carol:lab.test"],
+    });
+    await api("bob", mx + "/rooms/" + room_id + "/join", {});
+    await api("carol", mx + "/rooms/" + room_id + "/join", {});
+    return { title, room_id };
+}
+
+// 仅手动验收时短暂显示并最小化测试窗口，保留 Windows 原生托盘和任务栏调用。
+async function testAttention(app, win, receive) {
+    await win.evaluate((window) => window.show());
+    await expect.poll(() => win.evaluate((window) => window.isVisible())).toBe(true);
+    await win.evaluate((window) => window.minimize());
+    await expect.poll(() => win.evaluate((window) => window.isMinimized())).toBe(true);
+    await app.evaluate(({ app, Tray, BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        const setImage = Tray.prototype.setImage;
+        const flashFrame = window.flashFrame;
+        const events = [];
+        Tray.prototype.setImage = function (image) {
+            const result = setImage.call(this, image);
+            const visible = image.toBitmap().some((byte, index) => index % 4 === 3 && byte > 0);
+            events.push([visible ? "logo" : "blank", Date.now()]);
+            return result;
+        };
+        window.flashFrame = function (enabled) {
+            const result = flashFrame.call(this, enabled);
+            events.push([enabled ? "start" : "stop", Date.now()]);
+            return result;
+        };
+        app.attentionTest = { events, restore() {
+            Tray.prototype.setImage = setImage;
+            window.flashFrame = flashFrame;
+        } };
+    });
+    const read = () => app.evaluate(({ app }) => app.attentionTest.events);
+    try {
+        await receive();
+        // 保持窗口最小化，读取前台消息会提前恢复窗口。
+        await expect.poll(async () => (await read()).length, { timeout: 10000 }).toBeGreaterThanOrEqual(7);
+        const events = await read();
+        assert.deepEqual(events.slice(0, 7).map(([kind]) => kind),
+            ["start", "blank", "logo", "blank", "logo", "blank", "logo"]);
+        assert.equal(await win.evaluate((window) => window.isMinimized()), true);
+        await win.evaluate((window) => {
+            window.restore();
+            window.show();
+            window.focus();
+        });
+        await expect.poll(async () => (await read()).slice(-2).map(([kind]) => kind)).toEqual(["stop", "logo"]);
+        const stopped = await read();
+        await new Promise((resolve) => setTimeout(resolve, 1250));
+        assert.deepEqual(await read(), stopped);
+        console.log("通过后台来信、任务栏闪烁、托盘交替及恢复窗口后停止",
+            stopped.map(([kind, time]) => kind + "@" + (time - events[0][1]) + "ms").join(" "));
+    } finally {
+        await app.evaluate(({ app }) => app.attentionTest.restore());
+        await win.evaluate((window) => window.hide());
+    }
+}
+
+async function test() {
+    const { title, room_id } = await prepare();
+    const sent = new Map();
+    const send = async (body, user = "alice") => {
+        const result = await api(user, mx + "/rooms/" + room_id + "/send/m.room.message/" + randomUUID(),
+            { body, msgtype: "m.text" }, "PUT");
+        sent.set(body, result.event_id);
+        return result;
+    };
+    const change = (action, lifetime_ms) => api("alice", company + "/history", { action, lifetime_ms, room_id });
+    const archive = (operation, data) => api("auditor", company + "/archive", { operation, ...data });
+    const { people } = await archive("directory");
+    const label = (name) => name + "：" + people["@" + name + ":lab.test"].username;
+    const app = await launch("WorkChatLab", profile);
+    let page;
+    try {
+        const context = app.context();
+        await context.route(/^https?:\/\//, (route) =>
+            route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+        page = await app.firstWindow({ timeout: 15000 });
+        const win = await app.browserWindow(page);
+        await win.evaluate((window) => {
+            window.webContents.setBackgroundThrottling(false);
+            window.setContentSize(1200, 785);
+        });
+        page.setDefaultTimeout(12500);
+        const button = (name) => page.getByRole("button", { name, exact: true }).first();
+        const bubble = (id) => page.locator('[data-event-id="' + id + '"] .mx_ManagedMessage').first();
+        const message = (value) => sent.has(value) ? bubble(sent.get(value)) : page.getByText(value, { exact: true });
+        const hidden = (value) => expect(message(value)).toHaveCount(0, { timeout: 12000 });
+        const mark = page.getByTestId("screen-mark");
+        const switchLanguage = async (label, language, menu) => {
+            await button(label).click();
+            const options = page.locator("#mx_LanguageDropdown_listbox [role=option]");
+            await expect(options).toHaveCount(2);
+            await page.locator("#mx_LanguageDropdown__" + language).click();
+            await expect(page.locator("html")).toHaveAttribute("lang", language);
+            await expect.poll(() => app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items[0].label)).toBe(menu);
+        };
+        const login = async (name) => {
+            if (!(await page.locator("input[name=username]").isVisible())) {
+                await message("登录").first().waitFor();
+                await expect(page.locator('a[href="#/register"]')).toBeHidden();
+                await message("登录").first().click();
+            }
+            if (name === "bob") {
+                await switchLanguage("语言下拉菜单", "en", "File");
+                await switchLanguage("Language Dropdown", "zh-hans", "文件");
+                console.log("通过中英文双向切换、语言选项数量及桌面菜单检查");
+            }
+            await page.locator("input[name=username]").fill(name);
+            await expect(message("创建账户")).toBeHidden();
+            await page.locator("input[name=password]").fill(users[name]);
+            const signedIn = page.waitForResponse((r) => r.request().method() === "POST"
+                && r.url().includes("/login") && r.status() === 200);
+            await page.locator("input[name=password]").press("Enter");
+            tokens.set("window", (await (await signedIn).json()).access_token);
+            await mark.waitFor();
+            await button("我已了解，进入聊天").click();
+        };
+        const recognize = async (name) => {
+            const photo = await win.evaluate(async (window) => {
+                const snap = await window.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true });
+                return snap.toPNG().toString("base64");
+            });
+            const match = await archive("identify", { photo });
+            assert.equal(match.user_id, "@" + name + ":lab.test");
+        };
+        await login("bob");
+        await button("稍后").click({ timeout: 2000 }).catch(() => {});
+        await button("确定").click({ timeout: 1000 }).catch(() => {});
+        await message(title).first().click();
+        await button("聊天记录").waitFor();
+        const reminder = page.getByRole("note").filter({ hasText: "请勿截图、拍照或分享聊天内容。" });
+        await expect(reminder).toBeVisible();
+        await button("确定").click({ timeout: 1200 }).catch(() => {});
+        await expect(page.getByLabel("发送消息", { exact: true })).toBeVisible();
+        const overlay = await page.getByTestId("screen-mark").evaluate((img) =>
+            img.naturalWidth && img.width === innerWidth && img.height === innerHeight);
+        assert.equal(overlay, true);
+        console.log("通过 HTTPS 登录、账号纹理覆盖与进入群聊");
+
+        const bringForward = async () => {
+            await win.evaluate((window) => {
+                window.show();
+                window.focus();
+                window.webContents.focus();
+            });
+            await page.waitForFunction(() => document.hasFocus() && !document.hidden, undefined, { timeout: 4000 });
+        };
+        const reveal = async (item) => {
+            await item.locator(".mx_ManagedMessage_area").hover();
+            await expect(item.locator(".mx_ManagedMessage_body")).toHaveAttribute("aria-hidden", "false");
+        };
+        const inspectText = async (item, user) => {
+            const contents = await item.locator(".mx_EventTile_body").first().evaluate((node) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const selected = window.getSelection();
+                selected.removeAllRanges();
+                selected.addRange(range);
+                const data = new DataTransfer();
+                node.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+                selected.removeAllRanges();
+                return [node.textContent, data.getData("text/plain")];
+            });
+            for (const text of contents) {
+                const parts = text.match(/\u2063\u2063[\u2060\u2061\u2062\u2064]{11}\u2063/gu);
+                // 富文本和表情分成多个节点，每段可以包含一份完整标记。
+                const length = Array.from(new Intl.Segmenter("zh").segment(text.replace(/[\u2060-\u2064]/gu, ""))).length;
+                assert.ok(parts?.length >= 4 * Math.ceil(length / 48));
+                assert.equal(parts.length % 4, 0);
+                assert.equal(new Set(parts).size, 4);
+                const result = await archive("identify_text", { parts: [...new Set(parts)] });
+                assert.equal(result.user_id, "@" + user + ":lab.test");
+            }
+            return contents[0];
+        };
+        const initial = "到期测试" + title;
+        await send(initial);
+        await message(initial).first().waitFor();
+        await button("聊天记录").click();
+        await page.getByLabel("时间单位", { exact: true }).selectOption("1000");
+        await page.getByLabel("保留时长", { exact: true }).fill("4");
+        await button("对全员生效").click();
+        await hidden(initial);
+        await change("timer", null);
+        const before = "手动清空" + title;
+        await send(before);
+        await message(before).first().waitFor();
+        await button("聊天记录").click();
+        await button("为所有人清空").click();
+        await expect(message("确定为所有人清空「" + title + "」的全部消息吗？成员无法撤销。")).toBeVisible();
+        await button("为所有人清空").click();
+        await hidden(before);
+        console.log("通过共享计时、关闭计时与手动全员清空");
+
+        const prior = "离线前" + title;
+        const after = "恢复后" + title;
+        await send(prior);
+        await message(prior).first().waitFor();
+        await context.setOffline(true);
+        await page.waitForFunction(() => !navigator.onLine, undefined, { timeout: 5000 });
+        await change("clear");
+        await send(after);
+        await context.setOffline(false);
+        await message(after).first().waitFor({ timeout: 35000 });
+        for (const text of [initial, before, prior]) await hidden(text);
+        const result = await archive("messages", { room_id, cleared_only: true, account: "@alice:lab.test" });
+        assert.deepEqual(result.items, []);
+        const active = await archive("messages", { room_id, account: "@alice:lab.test" });
+        assert.deepEqual(active.items.map((i) => i.content.body), [after]);
+        console.log("通过断线、另一人清空、重连、新消息和管理员仅能查询保留内容");
+
+        const shot = button("保存当前聊天窗口截图");
+        const queue = () => page.evaluate(() =>
+            JSON.parse(localStorage.getItem("company.capture.v1.@bob:lab.test") || "[]").length);
+        await win.evaluate((window) => window.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })
+            .then(() => window.webContents.invalidate()));
+        await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => ({ canceled: true }); });
+        await shot.click();
+        await expect(shot).toBeEnabled();
+        assert.equal(await queue(), 0);
+        assert.ok(!fs.existsSync(saved));
+        const capture = "**/_synapse/client/company/capture";
+        let attempts = 0;
+        await page.route(capture, (route) => {
+            attempts++;
+            return route.fulfill({ status: 503, contentType: "application/json",
+                headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" });
+        });
+        await app.evaluate(({ dialog }, filePath) => {
+            dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+        }, saved);
+        await shot.click();
+        await expect.poll(queue).toBe(1);
+        await expect.poll(() => attempts).toBeGreaterThan(0);
+        assert.ok(fs.statSync(saved).size > 1000);
+        await page.unroute(capture);
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+        await expect.poll(queue, { timeout: 35000 }).toBe(0);
+        const reports = await archive("actions", { account: "@bob:lab.test", room_id });
+        assert.equal(reports.items.filter((item) => item.kind === "capture_saved").length, 1);
+        const match = await archive("identify", { photo: fs.readFileSync(saved, "base64") });
+        assert.equal(match.user_id, "@bob:lab.test");
+        console.log("通过取消、成功写入、断网补报、去重，截图支持区域", match.supporting_regions);
+        await page.reload();
+        await button("我已了解，进入聊天").click();
+        await message(after).first().waitFor({ timeout: 18000 });
+        await expect(reminder).toBeVisible();
+        for (const text of [initial, before, prior]) await hidden(text);
+        console.log("通过重新加载后历史不恢复");
+
+        const png = await app.evaluate(({ nativeImage }) => {
+            const pixels = Buffer.alloc(680 * 480 * 4, 255);
+            for (let i = 0; i < pixels.length; i += 4) {
+                pixels[i] = 140;
+                pixels[i + 1] = 176;
+                pixels[i + 2] = 40;
+            }
+            return nativeImage.createFromBitmap(pixels, { width: 680, height: 480 }).toPNG().toString("base64");
+        });
+        const image = Buffer.from(png, "base64");
+        const { content_uri } = await api("alice", "/_matrix/media/v3/upload?filename=preview.png", image);
+        const imageEvent = await api("alice", mx + "/rooms/" + room_id + "/send/m.room.message/" + randomUUID(), {
+            body: "preview.png", msgtype: "m.image", url: content_uri,
+            info: { w: 680, h: 480, size: image.length, mimetype: "image/png" },
+        }, "PUT");
+        await button("稍后").click({ timeout: 1500 }).catch(() => {});
+        await button("确定").click({ timeout: 1000 }).catch(() => {});
+        const imageBubble = bubble(imageEvent.event_id);
+        await expect(imageBubble.locator(".mx_ManagedMessage_mask")).toBeVisible();
+        await expect(imageBubble.locator('img[alt="preview.png"]').last()).toBeHidden();
+        await bringForward();
+        await reveal(imageBubble);
+        await imageBubble.locator('img[alt="preview.png"]').last().click();
+        const preview = page.locator(".mx_ImageView");
+        await preview.waitFor();
+        await page.waitForFunction(() => document.querySelector(".mx_ImageView img[alt='preview.png']")?.naturalWidth);
+        await recognize("bob");
+        await change("clear");
+        await expect(preview).toHaveCount(0, { timeout: 10000 });
+        console.log("通过图片预览识别和清空后关闭大图");
+
+        const timeline = page.getByTestId("timeline");
+        const checkCrop = async (item, user, where) => {
+            const bounds = await timeline.boundingBox();
+            const rect = await item.boundingBox();
+            const style = await timeline.evaluate((el) => getComputedStyle(el, "::after").backgroundSize);
+            assert.ok(style === "64px 64px" || style === "64px", style);
+            for (const [width, height] of [[140, 74], [180, 96]]) {
+                const x = Math.floor(Math.min(rect.x - 10, bounds.x + bounds.width - width - 8));
+                const y = Math.floor(Math.min(rect.y - 12, bounds.y + bounds.height - height - 3));
+                const clip = { x, y, width, height };
+                const output = path.join(profile, user + "-" + where + "-" + width + ".png");
+                const crop = await page.screenshot({ clip, path: output });
+                const result = await archive("identify", { photo: crop.toString("base64") });
+                assert.equal(result.user_id, "@" + user + ":lab.test", output + " " + JSON.stringify(result));
+                assert.equal(result.version, 4);
+            }
+            console.log("通过局部纹理", user, where, "140×74、180×96");
+        };
+        const checkSide = async (body, side) => {
+            const text = message(body);
+            await expect(text).toBeVisible();
+            const panel = await timeline.boundingBox();
+            const middle = panel.x + panel.width / 2;
+            const box = await text.boundingBox();
+            assert.ok(side === "right" ? box.x > middle : box.x + box.width < middle, body + " 应位于 " + side);
+        };
+        await send("hi", "bob");
+        await send("能听到吗", "bob");
+        await send("yes");
+        await checkSide("hi", "right");
+        await checkSide("能听到吗", "right");
+        await checkSide("yes", "left");
+        const unreadBadge = page.locator(".mx_RoomListItemView_selected").getByText("1", { exact: true });
+        const readers = async (ids) => (await api("alice", company + "/history",
+            { room_id, action: "readers", event_ids: ids })).readers;
+        const copy = "测试消息包含中文和表情 👩🏽‍🔧";
+        const first = sent.get("yes");
+        const second = (await send(copy)).event_id;
+        const pair = [first, second];
+        await expect(message(copy).locator(".mx_ManagedMessage_mask")).toBeVisible();
+        assert.deepEqual(await readers(pair), { [first]: [], [second]: [] });
+        await reveal(message(copy));
+        await expect.poll(() => readers(pair)).toEqual({ [first]: [], [second]: ["@bob:lab.test"] });
+        await expect(unreadBadge).toBeVisible();
+        const bobText = await inspectText(message(copy), "bob");
+        await checkCrop(message(copy), "bob", "left");
+        await page.screenshot({ path: path.join(profile, "revealed.png") });
+        assert.equal(bobText.replace(/[\u2060-\u2064]/gu, ""), copy);
+        await page.mouse.move(12, 12);
+        await expect(message(copy).locator(".mx_ManagedMessage_body")).toBeHidden();
+        await expect(message("yes").locator(".mx_ManagedMessage_receipts")).toHaveText("未读");
+        assert.equal((await archive("messages", { room_id })).items.find((i) => i.event_id === second).content.body, copy);
+        await page.screenshot({ path: path.join(profile, "covered.png") });
+        await api("carol", company + "/history", { action: "readers", room_id, event_ids: pair, seen: pair, shared: true });
+        await expect(message("yes").locator("summary")).toContainText("我未读", { timeout: 10000 });
+        await expect(message(copy).locator("summary")).toContainText("2 人已读");
+        await win.evaluate((window) => window.hide());
+        console.log("通过遮罩、第二条独立已读、首条仍未读、复制标记及归档原文核对");
+
+        const old = await mark.getAttribute("src");
+        await page.reload();
+        await button("退出登录").click();
+        await mark.waitFor({ state: "detached" });
+        tokens.delete("window");
+        await login("alice");
+        assert.ok(await mark.getAttribute("src") !== old);
+        await button("稍后").click({ timeout: 2000 }).catch(() => {});
+        await button("确定").click({ timeout: 1000 }).catch(() => {});
+        await message(title).first().click();
+        await checkSide("hi", "left");
+        await checkSide("能听到吗", "left");
+        await checkSide("yes", "right");
+        await bringForward();
+        await expect(message(copy).locator("summary")).toContainText("已读", { timeout: 10000 });
+        await message(copy).locator("summary").click();
+        await expect(message(copy).getByText(label("bob"), { exact: true })).toBeVisible();
+        await expect(message(copy).getByText(label("carol"), { exact: true })).toBeVisible();
+        await message(copy).locator(".mx_ManagedMessage_receipts").screenshot({ path: path.join(profile, "numbers.png") });
+        await expect(message(copy).locator(".mx_ManagedMessage_mask")).toBeVisible();
+        await message(copy).locator("summary").click();
+        await reveal(message(copy));
+        assert.notEqual(await inspectText(message(copy), "alice"), bobText);
+        await checkCrop(message(copy), "alice", "right");
+        await page.screenshot({ path: path.join(profile, "right.png") });
+        assert.deepEqual(await readers(pair), { [first]: ["@carol:lab.test"], [second]: ["@bob:lab.test", "@carol:lab.test"] });
+        console.log("通过换号后的已读名单、查看本人消息不计入读者和同条文字不同账号标记");
+        console.log("通过两名成员查看同一段聊天时各自的消息靠右、对方的靠左");
+        await recognize("alice");
+        assert.equal(fs.existsSync(path.join(profile, "EventStore")), false, "本机不应创建聊天搜索索引");
+        console.log("通过退出登录、同窗口换号和新账号识别");
+        const { room_id: direct } = await api("bob", mx + "/createRoom", {
+            preset: "trusted_private_chat", invite: ["@alice:lab.test"], is_direct: true,
+        });
+        await api("window", mx + "/rooms/" + direct + "/join", {});
+        const ids = [];
+        for (const body of ["私聊保留未读", "👩🏽‍🔧"]) {
+            ids.push((await api("bob", mx + "/rooms/" + direct + "/send/m.room.message/" + randomUUID(),
+                { msgtype: "m.text", body }, "PUT")).event_id);
+        }
+        await page.mouse.move(12, 12);
+        await page.evaluate((id) => { location.hash = "#/room/" + id; }, direct);
+        const directReaders = async () => (await api("bob", company + "/history",
+            { room_id: direct, action: "readers", event_ids: ids })).readers;
+        for (const id of ids) await expect(bubble(id).locator(".mx_ManagedMessage_mask")).toBeVisible({ timeout: 15000 });
+        assert.deepEqual(await directReaders(), { [ids[0]]: [], [ids[1]]: [] });
+        await reveal(bubble(ids[1]));
+        await expect.poll(directReaders).toEqual({ [ids[0]]: [], [ids[1]]: ["@alice:lab.test"] });
+        await expect(unreadBadge).toBeVisible();
+        const emoji = await inspectText(bubble(ids[1]), "alice");
+        assert.equal(emoji.replace(/[\u2060-\u2064]/gu, ""), "👩🏽‍🔧");
+        await page.mouse.move(12, 12);
+        await expect(bubble(ids[1]).locator(".mx_ManagedMessage_body")).toBeHidden();
+        await reveal(bubble(ids[0]));
+        await expect.poll(directReaders).toEqual({ [ids[0]]: ["@alice:lab.test"], [ids[1]]: ["@alice:lab.test"] });
+        await expect(unreadBadge).toBeHidden();
+        console.log("通过三人群聊展开两位读者、双人私聊跳读、纯表情复制识别、补读首条及未读数字");
+        await page.mouse.move(12, 12);
+        const sendDirect = async (content) => (await api("bob",
+            mx + "/rooms/" + direct + "/send/m.room.message/" + randomUUID(), { msgtype: "m.text", ...content }, "PUT")).event_id;
+        const edit = await sendDirect({
+            body: "* 私聊修订后的消息",
+            "m.new_content": { body: "私聊修订后的消息", msgtype: "m.text" },
+            "m.relates_to": { rel_type: "m.replace", event_id: ids[0] },
+        });
+        const original = await sendDirect({ body: "单独的引用原文" });
+        const reply = await sendDirect({
+            body: "> <@bob:lab.test> 单独的引用原文\n\n只打开这条回复",
+            "m.relates_to": { "m.in_reply_to": { event_id: original } },
+        });
+        const latest = async () => (await api("bob", company + "/history", {
+            room_id: direct, action: "readers", event_ids: [edit, original, reply],
+        })).readers;
+        await expect(bubble(ids[0]).locator(".mx_ManagedMessage_receipts")).toHaveText("未读", { timeout: 10000 });
+        const quote = bubble(reply).locator("blockquote").first();
+        await expect(quote).toHaveCount(1, { timeout: 10000 });
+        await expect(quote).toBeHidden();
+        assert.deepEqual(await latest(), { [edit]: [], [original]: [], [reply]: [] });
+        await reveal(bubble(reply));
+        await expect(quote).toBeVisible();
+        await expect.poll(latest).toEqual({ [edit]: [], [original]: [], [reply]: ["@alice:lab.test"] });
+        await reveal(bubble(ids[0]));
+        await expect(quote).toBeHidden();
+        await expect.poll(latest).toEqual({ [edit]: ["@alice:lab.test"], [original]: [], [reply]: ["@alice:lab.test"] });
+        console.log("通过消息编辑后重新确认、遮住引用内容、打开回复不标记引用来源");
+        await page.mouse.move(12, 12);
+        const long = "每位用户打开消息后，只在本地看到属于自己的文字间距。长消息分段重复，方便从中间一段单独核对。".repeat(3);
+        const longId = await sendDirect({ body: long });
+        await reveal(bubble(longId));
+        const marked = await inspectText(bubble(longId), "alice");
+        assert.equal(marked.replace(/[\u2060-\u2064]/gu, ""), long);
+        const body = bubble(longId).locator(".mx_EventTile_body").first();
+        assert.ok(await body.locator(".mx_ViewerSpacing_shift").count() > 10);
+        const textOnly = await body.screenshot({ path: path.join(profile, "spacing.png") });
+        const spacingResult = await archive("identify", { photo: textOnly.toString("base64") });
+        assert.equal(spacingResult.user_id, "@alice:lab.test");
+        assert.equal(spacingResult.version, 3);
+        await page.mouse.move(12, 12);
+        await page.keyboard.press("Control+k");
+        const search = page.locator(".mx_SpotlightDialog_searchBox input");
+        await search.fill(people["@carol:lab.test"].username);
+        const found = page.locator(".mx_SpotlightDialog_result_details")
+            .filter({ hasText: people["@carol:lab.test"].username });
+        await expect(found).toBeVisible({ timeout: 10000 });
+        await found.click();
+        await expect(page.locator(".mx_RoomHeader_heading")).toContainText("carol", { timeout: 10000 });
+        console.log("通过长消息循环字距、截图识别、复制标记、昵称与十位号码同排显示和按号码发起私聊");
+        // 已显示后再隐藏的窗口可能暂停绘制，避免影响前面的图片校验。
+        if (process.env.CHAT_TEST_ATTENTION === "1") {
+            await testAttention(app, win, () => send("新消息提醒" + title, "bob"));
+        }
+    } catch (error) {
+        console.error("测试配置目录", profile);
+        if (page) await page.screenshot({ path: path.join(profile, "failure.png"), timeout: 2000 }).catch(() => {});
+        throw error;
+    } finally {
+        await app.close().catch(() => {});
+    }
+}
+
+test().catch((error) => {
+    console.error(error.message.slice(0, 720));
+    process.exitCode = 1;
+}).finally(async () => {
+    await Promise.allSettled([...tokens.keys()].map((user) => api(user, mx + "/logout", {})));
+});

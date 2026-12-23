@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2016-2023 The Matrix.org Foundation C.I.C.
 
@@ -36,6 +37,7 @@ import { logger } from "matrix-js-sdk/src/logger";
 import type { EventTileRenderingMode } from "@element-hq/web-shared-components";
 
 import SettingsStore from "../../settings/SettingsStore";
+import SdkConfig from "../../SdkConfig";
 import { type Layout } from "../../settings/enums/Layout";
 import { _t } from "../../languageHandler";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
@@ -1058,6 +1060,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
      * Sends read receipts and fully read markers as appropriate.
      */
     public sendReadReceipts = async (): Promise<void> => {
+        // WorkChat advances a private Matrix marker only after all intervening messages were revealed.
+        if (SdkConfig.get("company_chat")) return;
         if (SettingsStore.getValue("lowBandwidth")) return;
         if (!this.messagePanel.current) return;
         if (!this.props.manageReadReceipts) return;
@@ -1169,6 +1173,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
      * of the screen, so move the marker down to the bottom of the screen.
      */
     public updateReadMarker = async (): Promise<void> => {
+        if (SdkConfig.get("company_chat")) return;
         if (!this.props.manageReadMarkers) return;
         if (this.getReadMarkerPosition() === 1) {
             // the read marker is at an event below the viewport,
@@ -1872,7 +1877,7 @@ class TimelinePanel extends React.Component<IProps, IState> {
                 readMarkerVisible={this.state.readMarkerVisible}
                 canBackPaginate={this.state.canBackPaginate}
                 showUrlPreview={this.props.showUrlPreview}
-                showReadReceipts={this.props.showReadReceipts}
+                showReadReceipts={this.props.showReadReceipts && !SdkConfig.get("company_chat")}
                 ourUserId={MatrixClientPeg.safeGet().getSafeUserId()}
                 stickyBottom={stickyBottom}
                 onScroll={this.onMessageListScroll}

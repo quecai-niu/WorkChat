@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2019-2023 The Matrix.org Foundation C.I.C.
 
@@ -15,6 +16,7 @@ import { WarningIcon } from "@vector-im/compound-design-tokens/assets/web/icons"
 import { Form } from "@vector-im/compound-web";
 
 import { _t } from "../../../../../languageHandler";
+import { displayUsername } from "../../../../../stores/Usernames";
 import { MatrixClientPeg } from "../../../../../MatrixClientPeg";
 import AccessibleButton from "../../../elements/AccessibleButton";
 import dis from "../../../../../dispatcher/dispatcher";
@@ -50,7 +52,7 @@ export class IgnoredUser extends React.Component<IIgnoredUserProps> {
     public render(): React.ReactNode {
         const id = `mx_SecurityUserSettingsTab_ignoredUser_${this.props.userId}`;
         return (
-            <li className="mx_SecurityUserSettingsTab_ignoredUser" aria-label={this.props.userId}>
+            <li className="mx_SecurityUserSettingsTab_ignoredUser" aria-label={displayUsername(this.props.userId)}>
                 <AccessibleButton
                     onClick={this.onUnignoreClicked}
                     kind="primary_sm"
@@ -59,7 +61,7 @@ export class IgnoredUser extends React.Component<IIgnoredUserProps> {
                 >
                     {_t("action|unignore")}
                 </AccessibleButton>
-                <span id={id}>{this.props.userId}</span>
+                <span id={id}>{displayUsername(this.props.userId)}</span>
             </li>
         );
     }

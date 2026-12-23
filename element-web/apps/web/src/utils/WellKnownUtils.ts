@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2020 The Matrix.org Foundation C.I.C.
 
@@ -8,6 +9,8 @@ Please see LICENSE files in the repository root for full details.
 
 import { type IClientWellKnown, type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { UnstableValue } from "matrix-js-sdk/src/NamespacedValue";
+
+import SdkConfig from "../SdkConfig";
 
 const CALL_BEHAVIOUR_WK_KEY = "io.element.call_behaviour";
 const E2EE_WK_KEY = "io.element.e2ee";
@@ -45,6 +48,7 @@ export function getCallBehaviourWellKnown(matrixClient: MatrixClient): ICallBeha
 }
 
 export function getE2EEWellKnown(matrixClient: MatrixClient): IE2EEWellKnown | null {
+    if (SdkConfig.get("company_chat")) return { default: false, force_disable: true };
     const clientWellKnown = matrixClient.getClientWellKnown();
     if (clientWellKnown?.[E2EE_WK_KEY]) {
         return clientWellKnown[E2EE_WK_KEY];

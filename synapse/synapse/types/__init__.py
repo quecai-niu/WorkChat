@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -1824,6 +1825,7 @@ class UserProfile(TypedDict):
 class RetentionPolicy:
     min_lifetime: int | None = None
     max_lifetime: int | None = None
+    cleared_before_ms: int = 0
 
 
 class TaskStatus(str, Enum):

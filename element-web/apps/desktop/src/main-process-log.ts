@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -147,8 +148,12 @@ export class MainProcessLog {
         try {
             fs.rmSync(path.join(this.dir, ROTATED_LOG_FILE_NAME), { force: true });
             if (this.fd !== undefined) {
-                // The file is open for appending, so new lines go to the start of the emptied file.
-                fs.ftruncateSync(this.fd, 0);
+                // Windows append-only handles cannot truncate. The open handle still appends at the new end.
+                if (process.platform === "win32") {
+                    fs.truncateSync(path.join(this.dir, LOG_FILE_NAME), 0);
+                } else {
+                    fs.ftruncateSync(this.fd, 0);
+                }
                 this.size = 0;
             } else {
                 fs.rmSync(path.join(this.dir, LOG_FILE_NAME), { force: true });

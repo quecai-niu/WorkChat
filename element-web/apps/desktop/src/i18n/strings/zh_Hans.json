@@ -100,5 +100,21 @@
         "bring_all_to_front": "全部置前",
         "label": "窗口",
         "zoom": "放大"
+    },
+    "windows_update": {
+        "blocked": "聊天已暂停",
+        "blocked_body": "未完成更新，无法使用内部聊天。你可以现在更新，或退出软件。",
+        "decline": "拒绝更新",
+        "download": "正在下载更新，完成后将自动重启内部聊天",
+        "failed": "未能完成更新",
+        "failed_body": "请检查网络和剩余磁盘空间后重试。更新完成前，聊天将保持暂停。",
+        "install": "立即更新",
+        "installing": "正在更新内部聊天",
+        "installing_body": "安装完成后，内部聊天会自动重新打开。",
+        "ready": "正在安装更新，内部聊天将自动重新打开。",
+        "required": "需要更新才能继续使用",
+        "required_body": "管理员已要求更新。当前版本无法继续收发消息。",
+        "retry": "重新尝试",
+        "version": "新版本 %(version)s"
     }
 }

@@ -1,0 +1,69 @@
+# 在已有 Caddy 入口引入独立聊天站点，使用 443 端口完成域名验证。
+__HOST__ {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			disable_http_challenge
+		}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		>Cache-Control "private, no-store"
+		-Server
+	}
+	handle /.well-known/matrix/client {
+		header Content-Type application/json
+		header Access-Control-Allow-Origin "*"
+		respond `{"m.homeserver":{"base_url":"https://__HOST__"},"io.element.e2ee":{"force_disable":true,"default":false}}` 200
+	}
+	handle_path /join/* {
+		root * __ADMIN__/join
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+		header X-Robots-Tag "noindex, nofollow, noarchive"
+		@invitation not path /page.js /page.css /LICENSE-MITNC-1.0
+		rewrite @invitation /index.html
+		file_server
+	}
+	redir /admin /admin/ 308
+	handle_path /admin/* {
+		root * __ADMIN__
+		file_server
+	}
+	@installer path_regexp installer ^/updates/windows/(WorkChat-[0-9]+[.][0-9]+[.][0-9]+-x64[.](exe|delta|json))$
+	handle @installer {
+		root * /opt/workchat/updates
+		rewrite * /{re.installer.1}
+		header Content-Type application/octet-stream
+		file_server
+	}
+	@preview path /_synapse/client/company/invite-preview
+	handle @preview {
+		request_body {
+			max_size 2KiB
+		}
+		reverse_proxy 127.0.0.1:__PORT__
+	}
+	@protected {
+		not method OPTIONS
+		not path /_matrix/client/versions /_matrix/client/v3/login /_matrix/client/v3/login/* /_matrix/client/v3/logout* /_synapse/client/company/archive /_synapse/client/company/windows
+	}
+	@chat path /_matrix/client/* /_matrix/media/* /_synapse/client/company/groups /_synapse/client/company/mark /_synapse/client/company/history /_synapse/client/company/capture /_synapse/client/company/archive /_synapse/client/company/windows
+	handle @chat {
+		request_body {
+			max_size 64MiB
+		}
+		forward_auth @protected 127.0.0.1:__PORT__ {
+			uri /_synapse/client/company/version-check
+			header_up -Authorization
+			header_up -Cookie
+			header_up -X-Forwarded-Uri
+		}
+		reverse_proxy 127.0.0.1:__PORT__
+	}
+	handle {
+		respond 404
+	}
+}

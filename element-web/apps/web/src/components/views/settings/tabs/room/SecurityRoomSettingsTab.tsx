@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2019-2023 The Matrix.org Foundation C.I.C.
 
@@ -40,6 +41,8 @@ import MatrixClientContext from "../../../../../contexts/MatrixClientContext";
 import { SettingsSection } from "../../shared/SettingsSection";
 import SettingsTab from "../SettingsTab";
 import SdkConfig from "../../../../../SdkConfig";
+import { isManagedGroup } from "../../../../../viewmodels/GroupInviteViewModel";
+import { openGroupInvite } from "../../../dialogs/GroupInviteDialog";
 import { shouldForceDisableEncryption } from "../../../../../utils/crypto/shouldForceDisableEncryption";
 import { Caption } from "../../../typography/Caption";
 import { MEGOLM_ENCRYPTION_ALGORITHM } from "../../../../../utils/crypto";
@@ -257,6 +260,15 @@ export default class SecurityRoomSettingsTab extends React.Component<IProps, ISt
 
     private renderJoinRule(): JSX.Element {
         const room = this.props.room;
+        if (isManagedGroup(room)) {
+            return (
+                <SettingsFieldset legend={_t("room_settings|access|title")}>
+                    <AccessibleButton kind="link_inline" onClick={() => openGroupInvite(room)}>
+                        {_t("company_chat|group_title")}
+                    </AccessibleButton>
+                </SettingsFieldset>
+            );
+        }
         const isPublic = room.getJoinRule() === JoinRule.Public;
         const description = (
             <>

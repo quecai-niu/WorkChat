@@ -1,0 +1,27 @@
+[Unit]
+Description=WorkChat Matrix homeserver
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=workchat
+Group=workchat
+WorkingDirectory=/var/lib/workchat
+Environment=PYTHONPATH=/opt/workchat
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=OMP_NUM_THREADS=1
+Environment=OPENCV_FOR_THREADS_NUM=1
+ExecStart=/opt/workchat/venv/bin/python -m synapse.app.homeserver -c /var/lib/workchat/homeserver.yaml
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/workchat
+
+[Install]
+WantedBy=multi-user.target

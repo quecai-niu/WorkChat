@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -124,6 +125,7 @@ function getUserDataPath(argv: ParsedArgs, protocolHandler: ProtocolHandler): st
 export function getArgs(protocolHandler: ProtocolHandler): Args {
     const argv = minimist(process.argv, {
         alias: { help: "h" },
+        boolean: ["hidden"],
     });
 
     if (argv["help"]) {

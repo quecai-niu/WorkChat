@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2023 Nordeck IT + Consulting GmbH
 
@@ -14,6 +15,7 @@ import { ChatProblemIcon, CloseIcon, CheckIcon } from "@vector-im/compound-desig
 import { formatRelativeTime } from "../../../../../DateUtils";
 import { useTypedEventEmitterState } from "../../../../../hooks/useEventEmitter";
 import { _t } from "../../../../../languageHandler";
+import { useUsername } from "../../../../../stores/Usernames";
 import Modal, { type IHandle } from "../../../../../Modal";
 import MemberAvatar from "../../../avatars/MemberAvatar";
 import ErrorDialog from "../../../dialogs/ErrorDialog";
@@ -87,7 +89,7 @@ const Knock: FC<{
             <div className="mx_PeopleRoomSettingsTab_content">
                 <span className="mx_PeopleRoomSettingsTab_name">{roomMember.name}</span>
                 <Timestamp roomMember={roomMember} />
-                <span className="mx_PeopleRoomSettingsTab_userId">{roomMember.userId}</span>
+                <span className="mx_PeopleRoomSettingsTab_userId">{useUsername(roomMember.userId)}</span>
                 <SeeMoreOrLess roomMember={roomMember} />
             </div>
             <AccessibleButton

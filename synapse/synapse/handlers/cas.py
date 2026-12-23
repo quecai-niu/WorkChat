@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-23.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #
@@ -18,6 +19,7 @@
 # [This file includes modifications made by New Vector Limited]
 #
 #
+import hashlib
 import logging
 import urllib.parse
 from typing import TYPE_CHECKING
@@ -78,6 +80,7 @@ class CasHandler:
         self._cas_displayname_attribute = hs.config.cas.cas_displayname_attribute
         self._cas_required_attributes = hs.config.cas.cas_required_attributes
         self._cas_enable_registration = hs.config.cas.cas_enable_registration
+        self._cas_training_accounts = hs.config.cas.cas_training_accounts
         self._cas_allow_numeric_ids = hs.config.cas.cas_allow_numeric_ids
         self._cas_numeric_ids_prefix = hs.config.cas.cas_numeric_ids_prefix
 
@@ -365,7 +368,12 @@ class CasHandler:
                 to redirect to an interstitial page.
         """
         # Note that CAS does not support a mapping provider, so the logic is hard-coded.
-        localpart = map_username_to_mxid_localpart(cas_response.username)
+        if self._cas_training_accounts:
+            # 保留网站用户编号的大小写，仅将不可读的独立标识公开给聊天成员。
+            digest = hashlib.sha256(cas_response.username.encode("utf-8")).hexdigest()
+            localpart = "learn_" + digest[:24]
+        else:
+            localpart = map_username_to_mxid_localpart(cas_response.username)
 
         async def cas_response_to_user_attributes(failures: int) -> UserAttributes:
             """
@@ -374,6 +382,8 @@ class CasHandler:
             # Due to the grandfathering logic matching any previously registered
             # mxids it isn't expected for there to be any failures.
             if failures:
+                if self._cas_training_accounts:
+                    raise MappingException("培训账号映射冲突，请联系管理员")
                 raise RuntimeError("CAS is not expected to de-duplicate Matrix IDs")
 
             # Arbitrarily use the first attribute found.
@@ -385,6 +395,10 @@ class CasHandler:
             return UserAttributes(localpart=localpart, display_name=display_name)
 
         async def grandfather_existing_users() -> str | None:
+            if self._cas_training_accounts:
+                # 仅接受已记录的身份绑定，禁止按本地同名账号自动合并。
+                return None
+
             # Since CAS did not always use the user_external_ids table, always
             # to attempt to map to existing users.
             user_id = UserID(localpart, self._hostname).to_string()

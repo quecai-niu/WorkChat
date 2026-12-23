@@ -1,0 +1,249 @@
+/*
+Modified by WorkChat, 2026-12-23.
+Copyright 2026 quecai-niu
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE in the repository root for full details.
+*/
+
+.mx_SpotlightDialog_results #mx_SpotlightDialog_groupNumber {
+    gap: var(--cpd-space-3x);
+    padding: var(--cpd-space-3x);
+    white-space: normal;
+
+    .mx_GroupSearch_avatar {
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-radius: 50%;
+        background: var(--cpd-color-bg-success-subtle);
+        color: var(--cpd-color-text-success-primary);
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+    }
+
+    .mx_GroupSearch_details {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+        gap: var(--cpd-space-1x);
+        span {
+            font: var(--cpd-font-body-sm-regular);
+            color: var(--cpd-color-text-secondary);
+        }
+        strong {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .mx_GroupSearch_action {
+        color: var(--cpd-color-text-success-primary);
+        font: var(--cpd-font-body-sm-medium);
+        flex-shrink: 0;
+    }
+}
+
+.mx_GroupHeaderNumber {
+    font: var(--cpd-font-body-xs-regular);
+    font-variant-numeric: tabular-nums;
+    color: var(--cpd-color-text-secondary);
+    text-align: start;
+}
+
+.mx_GroupInvites {
+    .mx_GroupInvites_number {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--cpd-space-2x);
+        flex-wrap: wrap;
+        background: var(--cpd-color-bg-success-subtle);
+        border-radius: var(--cpd-space-3x);
+        padding: var(--cpd-space-3x) var(--cpd-space-4x);
+
+        strong {
+            user-select: text;
+            font-variant-numeric: tabular-nums;
+        }
+
+        p {
+            margin-top: var(--cpd-space-1x);
+        }
+    }
+
+    .mx_GroupInvites_stack,
+    .mx_GroupInvites_recipient {
+        display: flex;
+        flex-direction: column;
+        gap: var(--cpd-space-4x);
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .mx_GroupInvites_recipient {
+        align-items: center;
+        text-align: center;
+        padding-block: var(--cpd-space-4x);
+        img {
+            border-radius: 50%;
+            object-fit: cover;
+        }
+    }
+
+    .mx_GroupInvites_row,
+    .mx_GroupInvites_actions,
+    .mx_GroupInvites_code,
+    .mx_GroupInvites_modes {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--cpd-space-2x);
+    }
+
+    .mx_GroupInvites_row {
+        justify-content: space-between;
+    }
+
+    .mx_GroupInvites_actions {
+        justify-content: flex-end;
+    }
+
+    .mx_GroupInvites_badge {
+        background-color: var(--cpd-color-bg-success-subtle);
+        color: var(--cpd-color-text-success-primary);
+        border-radius: 100px;
+        padding: var(--cpd-space-1x) var(--cpd-space-3x);
+        font: var(--cpd-font-body-sm-medium);
+    }
+
+    .mx_GroupInvites_code {
+        background-color: var(--cpd-color-bg-subtle-secondary);
+        justify-content: center;
+        border-radius: var(--cpd-space-3x);
+        padding: var(--cpd-space-3x);
+        gap: var(--cpd-space-4x);
+
+        .mx_GroupInvites_stack {
+            flex: 1 1 200px;
+            gap: var(--cpd-space-3x);
+        }
+
+        .mx_GroupInvites_actions {
+            justify-content: flex-start;
+        }
+
+        img {
+            display: block;
+            border-radius: var(--cpd-space-2x);
+            width: 166px;
+            height: 166px;
+        }
+    }
+
+    .mx_GroupInvites_url {
+        user-select: all;
+        overflow-wrap: anywhere;
+        font: var(--cpd-font-body-sm-regular);
+    }
+
+    fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-width: 0;
+    }
+
+    label,
+    legend {
+        font: var(--cpd-font-body-md-medium);
+        padding: 0;
+    }
+
+    .mx_GroupInvites_modes {
+        margin-block: var(--cpd-space-2x);
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: var(--cpd-space-2x);
+            flex: auto;
+            cursor: pointer;
+            padding: var(--cpd-space-3x);
+            border: 1px solid var(--cpd-color-border-interactive-secondary);
+            border-radius: var(--cpd-space-2x);
+
+            &:has(input:checked) {
+                border-color: var(--cpd-color-border-interactive-primary);
+                background-color: var(--cpd-color-bg-subtle-secondary);
+            }
+
+            input {
+                margin: 0;
+                accent-color: var(--cpd-color-text-success-primary);
+            }
+        }
+    }
+
+    .mx_GroupInvites_fields {
+        display: grid;
+        gap: var(--cpd-space-3x);
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        margin-bottom: var(--cpd-space-2x);
+
+        select,
+        input {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            color: var(--cpd-color-text-primary);
+            background: var(--cpd-color-bg-canvas-default);
+            border: 1px solid var(--cpd-color-border-interactive-secondary);
+            margin-top: var(--cpd-space-2x);
+            border-radius: var(--cpd-space-2x);
+            padding: var(--cpd-space-3x);
+            font: var(--cpd-font-body-md-regular);
+        }
+    }
+
+    p {
+        font: var(--cpd-font-body-sm-regular);
+        margin: 0;
+        color: var(--cpd-color-text-secondary);
+
+        &.mx_GroupInvites_warn,
+        &[role="alert"] {
+            color: var(--cpd-color-text-critical-primary);
+        }
+    }
+
+    section {
+        border-top: 1px solid var(--cpd-color-border-disabled);
+        padding-top: var(--cpd-space-3x);
+    }
+}
+
+.mx_GroupInbox {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    padding: var(--cpd-space-2x) var(--cpd-space-4x);
+    font: var(--cpd-font-body-sm-medium);
+
+    span {
+        flex: 1;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}

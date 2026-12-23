@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2024 New Vector Ltd.
 Copyright 2020, 2021 The Matrix.org Foundation C.I.C.
 Copyright 2017 Michael Telatynski <7t3chguy@gmail.com>
@@ -105,11 +106,12 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
     public constructor(props: IProps) {
         super(props);
 
-        this.askToJoinEnabled = SettingsStore.getValue("feature_ask_to_join");
+        const managed = SdkConfig.get("company_chat") && !props.type;
+        this.askToJoinEnabled = !managed && SettingsStore.getValue("feature_ask_to_join");
         this.advancedSettingsEnabled = SettingsStore.getValue(UIFeature.AdvancedSettings);
-        this.allowCreatingPublicRooms = SettingsStore.getValue(UIFeature.AllowCreatingPublicRooms);
+        this.allowCreatingPublicRooms = !managed && SettingsStore.getValue(UIFeature.AllowCreatingPublicRooms);
 
-        this.supportsRestricted = !!this.props.parentSpace;
+        this.supportsRestricted = !managed && !!this.props.parentSpace;
         const defaultPublic = this.allowCreatingPublicRooms && this.props.defaultPublic;
 
         let joinRule = JoinRule.Invite;
@@ -448,23 +450,27 @@ export default class CreateRoomDialog extends React.Component<IProps, IState> {
                             className="mx_CreateRoomDialog_topic"
                         />
 
-                        <div>
-                            <JoinRuleDropdown
-                                label={_t("create_room|room_visibility_label")}
-                                labelInvite={_t("create_room|join_rule_invite")}
-                                labelKnock={
-                                    this.askToJoinEnabled ? _t("room_settings|security|join_rule_knock") : undefined
-                                }
-                                labelPublic={this.allowCreatingPublicRooms ? _t("common|public_room") : undefined}
-                                labelRestricted={
-                                    this.supportsRestricted ? _t("create_room|join_rule_restricted") : undefined
-                                }
-                                value={this.state.joinRule}
-                                onChange={this.onJoinRuleChange}
-                            />
+                        {SdkConfig.get("company_chat") && !this.props.type ? (
+                            <p>{_t("company_chat|group_intro")}</p>
+                        ) : (
+                            <div>
+                                <JoinRuleDropdown
+                                    label={_t("create_room|room_visibility_label")}
+                                    labelInvite={_t("create_room|join_rule_invite")}
+                                    labelKnock={
+                                        this.askToJoinEnabled ? _t("room_settings|security|join_rule_knock") : undefined
+                                    }
+                                    labelPublic={this.allowCreatingPublicRooms ? _t("common|public_room") : undefined}
+                                    labelRestricted={
+                                        this.supportsRestricted ? _t("create_room|join_rule_restricted") : undefined
+                                    }
+                                    value={this.state.joinRule}
+                                    onChange={this.onJoinRuleChange}
+                                />
 
-                            {publicPrivateLabel}
-                        </div>
+                                {publicPrivateLabel}
+                            </div>
+                        )}
 
                         {visibilitySection}
                         {e2eeSection}

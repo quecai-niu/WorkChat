@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2019-2024 New Vector Ltd.
 Copyright 2015, 2016 OpenMarket Ltd
 
@@ -84,4 +85,179 @@ div.mx_AccessibleButton_kind_link.mx_Login_forgot {
 .mx_Login_fullWidthButton {
     width: 100%;
     margin-bottom: 16px;
+}
+
+.mx_ManagedLogin {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    isolation: isolate;
+    overflow: auto;
+    padding: 24px 18px;
+    color: #171d21;
+    background: #094654;
+    font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    font-synthesis: none;
+    color-scheme: light;
+
+    .mx_ManagedLogin_lake,
+    &::before {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -2;
+        object-fit: cover;
+    }
+
+    &::before {
+        content: "";
+        z-index: -1;
+        background: linear-gradient(180deg, #0c202f14, #051c2829 58%, #041a2547);
+    }
+
+    .mx_ManagedLogin_card {
+        box-sizing: border-box;
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: min(360px, 100%);
+        padding: 42px 39px 28px;
+        border-radius: 27px;
+        border: 1px solid #ffffffd6;
+        background: #ffffffe8;
+        box-shadow:
+            0 24px 60px -22px #001c2a6e,
+            0 2px 8px #061d2517;
+        backdrop-filter: blur(25px) saturate(1.2);
+    }
+
+    .mx_ManagedLogin_logo {
+        width: 68px;
+        height: 68px;
+    }
+
+    h1 {
+        margin: 16px 0 31px;
+        text-align: center;
+        font: 650 25px/34px "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+        letter-spacing: 0.025em;
+        color: inherit;
+
+        &:lang(en) {
+            letter-spacing: -0.035em;
+        }
+    }
+
+    p {
+        font-size: 14px;
+        line-height: 1.5;
+        text-align: center;
+        margin: 12px 0;
+    }
+
+    p[role="alert"] {
+        margin-top: -14px;
+    }
+
+    .mx_ManagedLogin_action {
+        width: 100%;
+        height: 46px;
+        border: 0;
+        border-radius: 24px;
+        background: #1b1d22;
+        color: white;
+        font-family: inherit;
+        font-weight: 600;
+        font-size: 16px;
+        letter-spacing: 0.025em;
+        box-shadow: 0 2px 5px #0f171f14;
+        cursor: pointer;
+        transition:
+            background-color 0.15s,
+            transform 0.15s;
+
+        &:disabled {
+            opacity: 0.65;
+            cursor: progress;
+        }
+
+        &:enabled:hover {
+            background: #29343a;
+        }
+
+        &:enabled:active {
+            transform: scale(0.985);
+        }
+    }
+
+    .mx_ManagedLogin_action:focus-visible,
+    .mx_ManagedLogin_language:focus-within {
+        outline: 3px solid #018767;
+        outline-offset: 4px;
+    }
+
+    .mx_ManagedLogin_language {
+        position: relative;
+        margin-top: 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        color: #4e5b62;
+        border-radius: 7px;
+        padding: 0 9px;
+        font-weight: 500;
+        font-size: 14px;
+
+        &:hover {
+            background: #0023320f;
+        }
+
+        select {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            opacity: 0;
+        }
+    }
+
+    @media (max-width: 400px), (max-height: 440px) {
+        .mx_ManagedLogin_card {
+            padding: 28px 24px 20px;
+        }
+
+        .mx_ManagedLogin_logo {
+            width: 56px;
+            height: 56px;
+        }
+
+        h1 {
+            margin: 12px 0 22px;
+        }
+
+        .mx_ManagedLogin_language {
+            margin-top: 14px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mx_ManagedLogin_action {
+            transition: none;
+        }
+    }
+
+    @media (forced-colors: active) {
+        .mx_ManagedLogin_card {
+            background: Canvas;
+            border-color: CanvasText;
+        }
+
+        .mx_ManagedLogin_language {
+            color: ButtonText;
+        }
+    }
 }

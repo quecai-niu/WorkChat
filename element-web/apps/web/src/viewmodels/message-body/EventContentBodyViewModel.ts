@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-23.
 Copyright 2025 New Vector Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -14,6 +15,7 @@ import {
     PushRuleKind,
 } from "matrix-js-sdk/src/matrix";
 import parse from "html-react-parser";
+import { createElement, type JSX } from "react";
 import { PushProcessor } from "matrix-js-sdk/src/pushprocessor";
 import { logger } from "matrix-js-sdk/src/logger";
 import {
@@ -22,7 +24,7 @@ import {
     type EventContentBodyViewModel as EventContentBodyViewModelInterface,
 } from "@element-hq/web-shared-components";
 
-import { bodyToNode } from "../../HtmlUtils";
+import { bodyToNode, formatEmojis } from "../../HtmlUtils";
 import PlatformPeg from "../../PlatformPeg";
 import {
     combineRenderers,
@@ -38,6 +40,7 @@ import {
 import { filterBoolean } from "../../utils/arrays";
 import SettingsStore from "../../settings/SettingsStore";
 import { getKatex, loadKatex } from "../../utils/katex";
+import { markText, spaceText } from "../../utils/messageMark";
 
 /**
  * Options for configuring which renderers to apply.
@@ -74,6 +77,8 @@ export interface ReplacerOptions {
  * Props for the EventContentBody ViewModel.
  */
 export interface EventContentBodyViewModelProps extends ReplacerOptions {
+    /** Viewer-specific display fragments. Never mutate the Matrix event or its stored content. */
+    textMark?: readonly string[];
     /**
      * The content to render.
      */
@@ -201,8 +206,14 @@ export class EventContentBodyViewModel
             linkify,
         });
 
+        const text = markText(strippedBody, props.textMark);
+        // A plain emoji message is rendered as individual nodes instead of parsed HTML.
+        const body =
+            emojiBodyElements && props.textMark
+                ? formatEmojis(text)
+                : emojiBodyElements || spaceText(text, props.textMark);
         return {
-            body: emojiBodyElements || strippedBody,
+            body,
             formattedBody,
             className,
         };
@@ -227,7 +238,24 @@ export class EventContentBodyViewModel
             body,
             formattedBody,
             replacer,
-            parseFormattedBody: EventContentBodyViewModel.parseFormattedBody,
+            parseFormattedBody: props.textMark
+                ? (html, replace) => {
+                      return parse(html, {
+                          replace,
+                          transform(node, dom, index) {
+                              if (typeof node !== "string") return node as JSX.Element | null;
+                              if (!node.trim()) return node;
+                              for (let parent = dom.parent; parent; parent = parent.parent) {
+                                  if ("name" in parent && ["a", "code", "pre"].includes(parent.name)) return node;
+                              }
+                              const result = spaceText(markText(node, props.textMark), props.textMark);
+                              return typeof result === "string"
+                                  ? result
+                                  : createElement("span", { key: index }, result);
+                          },
+                      });
+                  }
+                : EventContentBodyViewModel.parseFormattedBody,
             className,
             dir,
         };

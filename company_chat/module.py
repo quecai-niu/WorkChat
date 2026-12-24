@@ -10,18 +10,18 @@ from pathlib import Path
 from uuid import UUID
 
 from PIL import Image
-from twisted.protocols.basic import FileSender
 
 from synapse.api.errors import SynapseError
 from synapse.api.ratelimiting import Ratelimiter
-from synapse.http.server import DirectServeJsonResource, finish_request
+from synapse.http.server import DirectServeJsonResource, finish_request, set_cors_headers
 from synapse.http.servlet import parse_json_object_from_request
 from synapse.http.site import SynapseRequest
+from synapse.media._base import ThreadedFileSender
 from synapse.module_api import ModuleApi
 
 from . import archive, invites, usernames
 from .history import SharedHistory, membership
-from .message_reads import receipts
+from .message_reads import open_message, receipts
 from .screenmark import MAX_BYTES, identify, overlay_png
 from .screenmark_tiles import PERIOD
 from .textmark import fragments, identify_text
@@ -106,7 +106,7 @@ class ArchiveResource(AuthenticatedResource):
             request.setHeader(b"Content-Disposition", b"attachment")
             request.setHeader(b"Content-Length", str(path.stat().st_size).encode())
             with path.open("rb") as source:
-                await FileSender().beginFileTransfer(source, request)
+                await ThreadedFileSender(api._hs).beginFileTransfer(source, request)
             finish_request(request)
             return None
         if operation == "identify_text":
@@ -158,10 +158,26 @@ class VersionCheckResource(AuthenticatedResource):
 
 
 class HistoryResource(AuthenticatedResource):
-    async def _async_render_POST(self, request: SynapseRequest) -> tuple[int, dict]:
+    async def _async_render_POST(self, request: SynapseRequest) -> tuple[int, dict] | None:
         requester = await self.service.api.get_user_by_req(request)
         user = requester.user.to_string()
         body = parse_json_object_from_request(request)
+        request.setHeader(b"Cache-Control", b"private, no-store")
+        if body.get("action") in ("open", "image"):
+            result = await open_message(self.service.api, user, body)
+            if "media_id" not in result:
+                return 200, result
+            path = self.service.files.download(result["media_id"])
+            if not path.is_file():
+                raise SynapseError(404, "图片暂不可用")
+            set_cors_headers(request)
+            request.setHeader(b"Content-Type", b"application/octet-stream")
+            request.setHeader(b"X-Content-Type-Options", b"nosniff")
+            request.setHeader(b"Content-Length", str(path.stat().st_size).encode())
+            with path.open("rb") as source:
+                await ThreadedFileSender(self.service.api._hs).beginFileTransfer(source, request)
+            finish_request(request)
+            return None
         if body.get("action") == "readers":
             return 200, await receipts(self.service.api, user, body)
         if body.get("action") == "usernames":
@@ -254,5 +270,5 @@ class CompanyChat:
             return False, None
         if event.type in ("m.room.message", "m.sticker"):
             for media_id in archive.media_ids(event.content, self.api.server_name):
-                await self.api.run_db_interaction("company.media", archive.check_media, media_id)
+                await self.api.run_db_interaction("company.media", archive.check_media, media_id, event.sender)
         return True, None

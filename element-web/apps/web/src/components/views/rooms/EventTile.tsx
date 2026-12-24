@@ -1107,22 +1107,23 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
             !this.props.mxEvent.isRedacted() &&
             isMessageEvent(this.props.mxEvent);
         const room = this.getPreviewRoom();
-        const body = isPreview ? (
-            <EventTilePreviewBody eventTileViewModel={this.viewModel} mxEvent={this.props.mxEvent} />
-        ) : (
-            renderTile(
-                this.context.timelineRenderingType,
-                this.createRenderTileProps({
-                    replacingEventId:
-                        eventTileRenderState.root.shape === "Thread"
-                            ? eventTileSnapshot.event.replacingEventId
-                            : undefined,
-                    isSeeingThroughMessageHiddenForModeration,
-                    permalinkCreator:
-                        eventTileRenderState.root.shape === "Thread" ? this.props.permalinkCreator! : undefined,
-                }),
-            )
-        );
+        const renderBody = (mxEvent: MatrixEvent): ReactNode =>
+            isPreview ? (
+                <EventTilePreviewBody eventTileViewModel={this.viewModel} mxEvent={this.props.mxEvent} />
+            ) : (
+                renderTile(this.context.timelineRenderingType, {
+                    ...this.createRenderTileProps({
+                        replacingEventId:
+                            eventTileRenderState.root.shape === "Thread"
+                                ? eventTileSnapshot.event.replacingEventId
+                                : undefined,
+                        isSeeingThroughMessageHiddenForModeration,
+                        permalinkCreator:
+                            eventTileRenderState.root.shape === "Thread" ? this.props.permalinkCreator! : undefined,
+                    }),
+                    mxEvent,
+                })
+            );
 
         // Footer slots.
         const footer = hasFooter ? (
@@ -1193,11 +1194,15 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                             key={this.props.mxEvent.replacingEventId() ?? this.props.mxEvent.getId()}
                             event={this.props.mxEvent}
                         >
-                            {replyChain}
-                            {body}
+                            {(visible) => (
+                                <>
+                                    {visible === this.props.mxEvent && replyChain}
+                                    {renderBody(visible)}
+                                </>
+                            )}
                         </ManagedMessage>
                     ) : (
-                        body
+                        renderBody(this.props.mxEvent)
                     ),
                     timestamp: timestampSlot,
                     padlock,

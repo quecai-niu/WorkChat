@@ -23,9 +23,15 @@ function setup(): {
     receipt: ReturnType<typeof vi.fn>;
 } {
     const visible = new Set<string>();
-    const request = vi.fn(async (_method, _path, _query, { event_ids: ids, seen }) => {
-        for (const id of seen) visible.add(id);
-        return { readers: Object.fromEntries(ids.map((id: string) => [id, visible.has(id) ? [me] : []])) };
+    const request = vi.fn(async (_method, _path, _query, { action, event_ids: ids, event_id: id }) => {
+        if (action === "open") {
+            visible.add(id);
+            return { content: { body: "Message" }, remaining_ms: 5000 };
+        }
+        return {
+            readers: Object.fromEntries(ids.map((key: string) => [key, visible.has(key) ? [me] : []])),
+            expired: [],
+        };
     });
     const receipt = vi.fn();
     const events = ["$one", "$two"].map((id) => ({
@@ -69,14 +75,13 @@ it("batches lookups without marking, preserves holes, and only advances the priv
     const second = store.subscribe(roomId, "$two", two);
     await vi.advanceTimersByTimeAsync(100);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(request.mock.calls[0][3].seen).toEqual([]);
-    store.reveal(roomId, "$two", true);
-    store.reveal(roomId, "$two", true);
+    expect(request.mock.calls[0][3]).toEqual({ action: "readers", room_id: roomId, event_ids: ["$one", "$two"] });
+    await store.open(roomId, "$two", true, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(60);
-    expect(one).toHaveBeenLastCalledWith([]);
-    expect(two).toHaveBeenLastCalledWith([me]);
+    expect(one).toHaveBeenLastCalledWith([], false);
+    expect(two).toHaveBeenLastCalledWith([me], false);
     expect(receipt).not.toHaveBeenCalled();
-    store.reveal(roomId, "$one", true);
+    await store.open(roomId, "$one", true, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(60);
     expect(receipt.mock.calls[0][0].getId()).toBe("$two");
     expect(receipt.mock.calls[0][1]).toBe(ReceiptType.ReadPrivate);
@@ -94,7 +99,7 @@ it("deducts cleared notifications and isolated reads without losing unread histo
     store.subscribe(roomId, "$two", vi.fn());
     await vi.advanceTimersByTimeAsync(80);
     expect(8 - managedBadgeDiscount(room, total)).toBe(2);
-    store.reveal(roomId, "$two", false);
+    await store.open(roomId, "$two", false, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(80);
     expect(8 - managedBadgeDiscount(room, total)).toBe(1);
     expect(8 - managedBadgeDiscount(room, NotificationCountType.Highlight)).toBe(0);
@@ -105,50 +110,71 @@ it("deducts cleared notifications and isolated reads without losing unread histo
     store.dispose();
 });
 
-it("keeps privacy on retry and does not deliver results into the next session", async () => {
+it("never reopens a message in the background after a failed request", async () => {
     const { store, request } = setup();
     request.mockRejectedValueOnce(new Error("offline"));
     const listener = vi.fn();
     store.subscribe(roomId, "$one", listener);
-    store.reveal(roomId, "$one", false);
-    await vi.advanceTimersByTimeAsync(50);
-    expect(listener).toHaveBeenLastCalledWith(null);
-    store.reveal(roomId, "$one", true);
-    store.refresh();
-    await vi.advanceTimersByTimeAsync(60);
-    expect(request.mock.calls[1][3]).toMatchObject({ seen: ["$one"], shared: false });
-    expect(listener).toHaveBeenLastCalledWith([me]);
+    await expect(store.open(roomId, "$one", false, new AbortController().signal)).rejects.toThrow("offline");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request.mock.calls[0][3]).toMatchObject({ action: "open", event_id: "$one", shared: false });
+    expect(request.mock.calls[1][3].action).toBe("readers");
+    expect(listener).toHaveBeenLastCalledWith([], false);
     store.dispose();
     await vi.advanceTimersByTimeAsync(10000);
     expect(request).toHaveBeenCalledTimes(2);
 });
 
-it("forgets the member list and pending reads when membership is revoked", async () => {
+it("forgets the member list when membership is revoked", async () => {
     const { store, request } = setup();
     const listener = vi.fn();
     store.subscribe(roomId, "$one", listener);
     await vi.advanceTimersByTimeAsync(80);
-    expect(listener).toHaveBeenLastCalledWith([]);
+    expect(listener).toHaveBeenLastCalledWith([], false);
     request.mockRejectedValueOnce(new HTTPError("forbidden", 403));
-    store.reveal(roomId, "$one", true);
     await vi.advanceTimersByTimeAsync(30000);
-    expect(listener).toHaveBeenLastCalledWith(null);
+    expect(listener).toHaveBeenLastCalledWith(null, false);
     expect(request).toHaveBeenCalledTimes(2);
-    store.refresh();
-    await vi.advanceTimersByTimeAsync(80);
-    expect(request.mock.calls[2][3].seen).toEqual([]);
     store.dispose();
 });
 
-it("limits each batch to 100 and never exposes private reads alongside public ones", async () => {
+it("limits each read-only batch to 100", async () => {
     const { store, request } = setup();
     for (let i = 0; i < 101; i++) store.subscribe(roomId, "$" + i, vi.fn());
-    store.reveal(roomId, "$0", true);
-    store.reveal(roomId, "$1", false);
     await vi.advanceTimersByTimeAsync(110);
     const calls = request.mock.calls.map((call) => call[3]);
-    expect(calls.every(({ event_ids: ids }) => ids.length <= 100)).toBe(true);
-    expect(calls[0]).toMatchObject({ seen: ["$1"], shared: false });
-    expect(calls[2]).toMatchObject({ seen: ["$0"], shared: true });
+    expect(calls.map((call) => call.event_ids.length)).toEqual([100, 1]);
+    expect(calls.every((call) => call.action === "readers")).toBe(true);
+    store.dispose();
+});
+
+it("synchronises expiry from another device and never uses a cached body", async () => {
+    const { store, request } = setup();
+    const listener = vi.fn();
+    request.mockResolvedValueOnce({ readers: { $one: [me] }, expired: ["$one"] });
+    store.subscribe(roomId, "$one", listener);
+    await vi.advanceTimersByTimeAsync(80);
+    expect(listener).toHaveBeenLastCalledWith([me], true);
+    expect(await store.open(roomId, "$one", true, new AbortController().signal)).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+    store.dispose();
+});
+
+it("uses only the remaining window and discards stale results on logout", async () => {
+    const { store, request } = setup();
+    store.subscribe(roomId, "$one", vi.fn());
+    request.mockResolvedValueOnce({ content: { body: "Message" }, remaining_ms: 1260 });
+    const message = await store.open(roomId, "$one", true, new AbortController().signal);
+    expect(message?.wallDeadline).toBe(Date.now() + 1260);
+    const late = store.open(roomId, "$one", true, new AbortController().signal);
+    store.dispose();
+    await expect(late).rejects.toThrow("no longer mounted");
+});
+
+it("refuses replies without an authorised deadline", async () => {
+    const { store, request } = setup();
+    store.subscribe(roomId, "$one", vi.fn());
+    request.mockResolvedValueOnce({ content: { body: "Message" }, remaining_ms: 5001 });
+    await expect(store.open(roomId, "$one", true, new AbortController().signal)).rejects.toThrow("invalid");
     store.dispose();
 });

@@ -501,10 +501,13 @@ class MediaRepository:
         if self.hs.config.retention.managed_history:
             # Shared by original downloads and thumbnail lookups. Check
             # before serving a cached response or generating a thumbnail.
+            requester = request.requester
+            viewer = requester.user.to_string() if requester and not isinstance(requester, str) else None
             hidden = await self.store.db_pool.execute(
                 "managed_media_visibility",
-                "SELECT company.hidden_media(?)",
+                "SELECT company.hidden_media(?, ?)",
                 media_id,
+                viewer,
             )
             if hidden[0][0]:
                 respond_404(request)

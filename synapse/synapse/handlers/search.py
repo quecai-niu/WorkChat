@@ -272,6 +272,12 @@ class SearchHandler:
         Returns:
             dict to be returned to the client with results of search
         """
+        if self.hs.config.retention.managed_history:
+            # Incoming text must not be discoverable through search or its highlights.
+            user_id = requester.user.to_string()
+            if "senders" in filter_dict and user_id not in filter_dict["senders"]:
+                return {"search_categories": {"room_events": {"results": [], "count": 0, "highlights": []}}}
+            filter_dict = {**filter_dict, "senders": [user_id]}
         search_filter = Filter(self.hs, filter_dict)
 
         # TODO: Search through left rooms too
@@ -414,6 +420,11 @@ class SearchHandler:
             "count": search_result.count,
             "highlights": list(search_result.highlights),
         }
+        if self.hs.config.retention.managed_history:
+            rooms_cat_res["count"] = len(results)
+            rooms_cat_res["highlights"] = []
+            if not results:
+                return {"search_categories": {"room_events": rooms_cat_res}}
 
         if state_results:
             rooms_cat_res["state"] = {

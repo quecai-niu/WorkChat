@@ -16,7 +16,8 @@ const saved = path.join(profile, "local.png");
 const tokens = new Map();
 
 async function api(user, endpoint, data, method = "POST") {
-    const headers = { "content-type": Buffer.isBuffer(data) ? "image/png" : "application/json" };
+    const headers = { "content-type": Buffer.isBuffer(data)
+        ? (endpoint.endsWith(".txt") ? "text/plain" : "image/png") : "application/json" };
     if (tokens.has(user)) headers.Authorization = "Bearer " + tokens.get(user);
     return new Promise((resolve, reject) => {
         const request = https.request(base + endpoint, { ca, headers, method, timeout: 15000 }, (response) => {
@@ -193,8 +194,12 @@ async function test() {
             await page.waitForFunction(() => document.hasFocus() && !document.hidden, undefined, { timeout: 4000 });
         };
         const reveal = async (item) => {
-            await item.locator(".mx_ManagedMessage_area").hover();
-            await expect(item.locator(".mx_ManagedMessage_body")).toHaveAttribute("aria-hidden", "false");
+            const mask = item.locator(".mx_ManagedMessage_mask");
+            await mask.hover();
+            await expect(mask.locator(".mx_ManagedMessage_hint")).toBeVisible();
+            await expect(item.locator(".mx_ManagedMessage_body")).toHaveCount(0);
+            await mask.click();
+            await expect(item.locator(".mx_ManagedMessage_body")).toBeVisible();
         };
         const inspectText = async (item, user) => {
             const contents = await item.locator(".mx_EventTile_body").first().evaluate((node) => {
@@ -312,7 +317,7 @@ async function test() {
         assert.ok(image.length > 1024 * 1024);
         const { content_uri } = await api("alice", "/_matrix/media/v3/upload?filename=preview.png", image);
         const imageEvent = await api("alice", mx + "/rooms/" + room_id + "/send/m.room.message/" + randomUUID(), {
-            body: "preview.png", msgtype: "m.image", url: content_uri,
+            body: "随图说明", filename: "preview.png", msgtype: "m.image", url: content_uri,
             info: { w: 2093, h: 1283, size: image.length, mimetype: "image/png", "org.matrix.msc4230.is_animated": false },
         }, "PUT");
         await button("稍后").click({ timeout: 1500 }).catch(() => {});
@@ -321,32 +326,56 @@ async function test() {
         await expect(imageBubble.locator(".mx_ManagedMessage_mask")).toBeVisible();
         await expect(imageBubble.locator('img[alt="preview.png"]').last()).toBeHidden();
         await bringForward();
-        await reveal(imageBubble);
+        const imageRequest = "**/_synapse/client/company/history";
+        const readImage = async () => (await api("alice", company + "/history", {
+            room_id, action: "readers", event_ids: [imageEvent.event_id],
+        })).readers[imageEvent.event_id];
+        const blockImage = (route) => route.request().postDataJSON()?.action === "image"
+            ? route.abort("failed") : route.continue();
+        await page.route(imageRequest, blockImage);
+        await imageBubble.locator(".mx_ManagedMessage_mask").click();
+        await expect(imageBubble.getByText("加载失败，点击重试")).toBeVisible();
+        assert.deepEqual(await readImage(), []);
+        await page.unroute(imageRequest, blockImage);
+        await imageBubble.locator(".mx_ManagedMessage_mask").click();
         const thumbnail = imageBubble.locator('img[alt="preview.png"]').last();
         await thumbnail.evaluate((img) => img.decode());
-        assert.ok(await thumbnail.evaluate((img) => img.naturalWidth < 2093));
-        const originalRoute = "**/media/download/lab.test/" + content_uri.split("/").at(-1) + "*";
-        await page.route(originalRoute, (route) => route.abort("failed"));
+        const caption = () => imageBubble.evaluate((el) => el.textContent.replace(/[\u2060-\u2064]/gu, ""));
+        assert.ok((await caption()).includes("随图说明"));
+        assert.ok(await thumbnail.evaluate((img) => img.naturalWidth === 2093));
+        assert.deepEqual(await readImage(), ["@bob:lab.test"]);
         await thumbnail.click();
         const preview = page.locator(".mx_ImageView");
-        const retry = preview.getByRole("button", { name: "重试" });
-        await expect(retry).toBeVisible();
         const showsGreen = () => win.evaluate(async (window) => {
             const [width, height] = window.getContentSize();
             const rect = { x: Math.floor(width / 2), y: Math.floor(height / 2), width: 4, height: 4 };
             const [blue, green, red] = (await window.webContents.capturePage(rect)).toBitmap();
             return Math.abs(blue - 140) < 20 && Math.abs(green - 176) < 20 && Math.abs(red - 40) < 20;
         });
-        await expect.poll(showsGreen).toBe(true);
-        await page.unroute(originalRoute);
-        await retry.click();
-        await expect(preview.locator("canvas")).toHaveCount(0);
         await expect(preview.locator(".mx_ImageView_image")).toHaveJSProperty("naturalWidth", 2093);
         await expect.poll(showsGreen).toBe(true);
         await recognize("bob");
+        await expect(preview).toHaveCount(0, { timeout: 7000 });
+        await expect(imageBubble.locator(".mx_ManagedMessage_expired")).toHaveText("消息已销毁");
+        await expect(imageBubble.locator("img")).toHaveCount(0);
+        assert.ok(!(await caption()).includes("随图说明"));
         await change("clear");
-        await expect(preview).toHaveCount(0, { timeout: 10000 });
-        console.log("通过原图断网时保留缩略图、重试后显示原图、预览识别和清空后关闭大图");
+        console.log("通过图片断网未读、重试解码后计时、放大原图、预览识别和个人到期自动关窗");
+
+        const payload = Buffer.from("WorkChat attachment");
+        const attachment = await api("alice", "/_matrix/media/v3/upload?filename=test.txt", payload);
+        const { event_id: fileId } = await api("alice", mx + "/rooms/" + room_id + "/send/m.room.message/" + randomUUID(), {
+            body: "test.txt", msgtype: "m.file", url: attachment.content_uri, info: { mimetype: "text/plain", size: payload.length },
+        }, "PUT");
+        const file = bubble(fileId);
+        await expect(file.locator(".mx_ManagedMessage_mask")).toBeVisible();
+        await expect(file).not.toContainText("test.txt");
+        await reveal(file);
+        await expect(file).toContainText("test.txt");
+        await expect(file.locator(".mx_ManagedMessage_expired")).toBeVisible({ timeout: 7000 });
+        await expect(file).not.toContainText("test.txt");
+        await change("clear");
+        console.log("通过文件名点击前遮挡和五秒后移除");
 
         const timeline = page.getByTestId("timeline");
         const checkCrop = async (item, user, where) => {
@@ -389,7 +418,17 @@ async function test() {
         const pair = [first, second];
         await expect(message(copy).locator(".mx_ManagedMessage_mask")).toBeVisible();
         assert.deepEqual(await readers(pair), { [first]: [], [second]: [] });
+        const mask = message(copy).locator(".mx_ManagedMessage_mask");
+        await mask.hover();
+        await expect(mask.locator(".mx_ManagedMessage_hint")).toHaveText("点击查看，5 秒后自动销毁");
+        await expect(mask.locator(".mx_ManagedMessage_hint")).toBeVisible();
+        await expect(page.locator(".mx_RoomListItemView_selected")).not.toContainText(copy);
+        assert.deepEqual(await readers(pair), { [first]: [], [second]: [] });
+        const started = Date.now();
         await reveal(message(copy));
+        await page.mouse.move(12, 12);
+        await expect(message(copy).locator(".mx_ManagedMessage_timer")).toBeVisible();
+        await expect(message(copy).locator(".mx_ManagedMessage_body")).toBeVisible();
         await expect.poll(() => readers(pair)).toEqual({ [first]: [], [second]: ["@bob:lab.test"] });
         await expect(unreadBadge).toBeVisible();
         const bobText = await inspectText(message(copy), "bob");
@@ -397,15 +436,29 @@ async function test() {
         await page.screenshot({ path: path.join(profile, "revealed.png") });
         assert.equal(bobText.replace(/[\u2060-\u2064]/gu, ""), copy);
         await page.mouse.move(12, 12);
-        await expect(message(copy).locator(".mx_ManagedMessage_body")).toBeHidden();
+        await expect(message(copy).locator(".mx_ManagedMessage_expired")).toHaveText("消息已销毁", { timeout: 7000 });
+        assert.ok(Date.now() - started >= 4850);
+        await expect(message(copy).locator(".mx_ManagedMessage_body")).toHaveCount(0);
+        assert.deepEqual(await api("bob", company + "/history", {
+            action: "open", room_id, event_id: second,
+        }), { remaining_ms: 0 });
         await expect(message("yes").locator(".mx_ManagedMessage_receipts")).toHaveText("未读");
         assert.equal((await archive("messages", { room_id })).items.find((i) => i.event_id === second).content.body, copy);
         await page.screenshot({ path: path.join(profile, "covered.png") });
-        await api("carol", company + "/history", { action: "readers", room_id, event_ids: pair, seen: pair, shared: true });
+        for (const id of pair) {
+            const opened = await api("carol", company + "/history",
+                { action: "open", room_id, event_id: id, shared: true });
+            assert.equal(opened.content.body, id === first ? "yes" : copy);
+            assert.ok(opened.remaining_ms > 4000);
+        }
         await expect(message("yes").locator("summary")).toContainText("我未读", { timeout: 10000 });
         await expect(message(copy).locator("summary")).toContainText("2 人已读");
         await win.evaluate((window) => window.hide());
-        console.log("通过遮罩、第二条独立已读、首条仍未读、复制标记及归档原文核对");
+        await page.reload();
+        await button("我已了解，进入聊天").click();
+        await expect(message(copy).locator(".mx_ManagedMessage_expired")).toBeVisible();
+        await expect(message("yes").locator(".mx_ManagedMessage_mask")).toBeVisible();
+        console.log("通过悬停只提示、独立已读、重载不恢复、其他成员独立计时、复制标记及归档原文核对");
 
         const old = await mark.getAttribute("src");
         await page.reload();
@@ -459,7 +512,7 @@ async function test() {
         const emoji = await inspectText(bubble(ids[1]), "alice");
         assert.equal(emoji.replace(/[\u2060-\u2064]/gu, ""), "👩🏽‍🔧");
         await page.mouse.move(12, 12);
-        await expect(bubble(ids[1]).locator(".mx_ManagedMessage_body")).toBeHidden();
+        await expect(bubble(ids[1]).locator(".mx_ManagedMessage_body")).toBeVisible();
         await reveal(bubble(ids[0]));
         await expect.poll(directReaders).toEqual({ [ids[0]]: ["@alice:lab.test"], [ids[1]]: ["@alice:lab.test"] });
         await expect(unreadBadge).toBeHidden();
@@ -480,18 +533,16 @@ async function test() {
         const latest = async () => (await api("bob", company + "/history", {
             room_id: direct, action: "readers", event_ids: [edit, original, reply],
         })).readers;
-        await expect(bubble(ids[0]).locator(".mx_ManagedMessage_receipts")).toHaveText("未读", { timeout: 10000 });
-        const quote = bubble(reply).locator("blockquote").first();
-        await expect(quote).toHaveCount(1, { timeout: 10000 });
-        await expect(quote).toBeHidden();
+        await expect(bubble(ids[0]).locator(".mx_ManagedMessage_receipts")).toContainText("已读");
         assert.deepEqual(await latest(), { [edit]: [], [original]: [], [reply]: [] });
         await reveal(bubble(reply));
-        await expect(quote).toBeVisible();
+        await expect(bubble(reply).locator("blockquote")).toHaveCount(0);
+        const replyText = await inspectText(bubble(reply), "alice");
+        assert.equal(replyText.replace(/[\u2060-\u2064]/gu, ""), "只打开这条回复");
         await expect.poll(latest).toEqual({ [edit]: [], [original]: [], [reply]: ["@alice:lab.test"] });
-        await reveal(bubble(ids[0]));
-        await expect(quote).toBeHidden();
-        await expect.poll(latest).toEqual({ [edit]: ["@alice:lab.test"], [original]: [], [reply]: ["@alice:lab.test"] });
-        console.log("通过消息编辑后重新确认、遮住引用内容、打开回复不标记引用来源");
+        await expect(bubble(ids[0]).locator(".mx_ManagedMessage_expired")).toBeVisible({ timeout: 10000 });
+        await expect(bubble(ids[1]).locator(".mx_ManagedMessage_expired")).toBeVisible();
+        console.log("通过编辑不重置、回复不泄露或标记引用来源");
         await page.mouse.move(12, 12);
         const long = "每位用户打开消息后，只在本地看到属于自己的文字间距。长消息分段重复，方便从中间一段单独核对。".repeat(3);
         const longId = await sendDirect({ body: long });

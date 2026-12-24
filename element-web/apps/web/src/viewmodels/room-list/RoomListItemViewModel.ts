@@ -22,6 +22,7 @@ import type { RoomNotificationState } from "../../stores/notifications/RoomNotif
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { NotificationStateEvents } from "../../stores/notifications/NotificationState";
 import { MessagePreviewStore } from "../../stores/message-preview";
+import SdkConfig from "../../SdkConfig";
 import { DefaultTagID } from "../../stores/room-list-v3/skip-list/tag";
 import DMRoomMap from "../../utils/DMRoomMap";
 import SettingsStore from "../../settings/SettingsStore";
@@ -285,7 +286,7 @@ export class RoomListItemViewModel
      */
     private async loadMessagePreview(): Promise<string | undefined> {
         const shouldShowMessagePreview = SettingsStore.getValue("RoomList.showMessagePreview");
-        if (!shouldShowMessagePreview) {
+        if (SdkConfig.get("company_chat") || !shouldShowMessagePreview) {
             return undefined;
         }
 

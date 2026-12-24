@@ -264,7 +264,7 @@ export default class Notifier extends TypedEventEmitter<keyof EmittedEvents, Emi
 
         if (!title) return;
 
-        if (!this.isBodyEnabled()) {
+        if (SdkConfig.get("company_chat") || !this.isBodyEnabled()) {
             msg = "";
         }
 

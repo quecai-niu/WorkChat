@@ -484,6 +484,22 @@ describe("Notifier", () => {
             expect(MockPlatform.displayNotification).toHaveBeenCalledTimes(count);
         });
 
+        it("keeps managed desktop notification bodies empty even when previews are enabled", () => {
+            const config = vi.spyOn(SdkConfig, "get").mockReturnValue(true);
+            try {
+                notifier.displayPopupNotification(testEvent, testRoom);
+                expect(MockPlatform.displayNotification).toHaveBeenCalledWith(
+                    expect.any(String),
+                    "",
+                    expect.anything(),
+                    testRoom,
+                    testEvent,
+                );
+            } finally {
+                config.mockRestore();
+            }
+        });
+
         it("should display a notification for a voice message", () => {
             const audioEvent = mkAudioEvent();
             notifier.displayPopupNotification(audioEvent, testRoom);

@@ -122,13 +122,14 @@ CREATE INDEX IF NOT EXISTS messages_sender ON company.messages (sender, seq DESC
 CREATE INDEX IF NOT EXISTS messages_time ON company.messages (sent_ms);
 CREATE INDEX IF NOT EXISTS messages_room_time ON company.messages (room_id, sent_ms);
 
--- 回执只记录哪一条消息被哪位成员打开，不记录悬停位置、阅读时长或设备。
+-- 同一条消息的所有设备共用首次打开时间。升级前的悬停回执不消耗查看机会。
 CREATE TABLE IF NOT EXISTS company.message_reads (
     event_id text NOT NULL REFERENCES company.messages (event_id),
     reader text NOT NULL,
     shared boolean NOT NULL,
     PRIMARY KEY (event_id, reader)
 );
+ALTER TABLE company.message_reads ADD COLUMN IF NOT EXISTS opened_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS company.files (
     media_id text NOT NULL,
@@ -243,5 +244,18 @@ CREATE OR REPLACE FUNCTION company.hidden_media(id text) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
     SELECT coalesce(bool_and(m.cleared), false) FROM company.files f
     JOIN company.history_view m USING (event_id) WHERE f.media_id = id;
+$$;
+
+-- 个人阅读到期不删除共享文件。只给发送者或正在查看这份附件的成员提供下载和缩略图。
+CREATE OR REPLACE FUNCTION company.hidden_media(id text, viewer text) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+    SELECT coalesce(bool_and(m.cleared OR NOT coalesce(
+        m.sender = viewer OR r.opened_at > statement_timestamp() - interval '5 seconds', false
+    )), false)
+    FROM company.files f JOIN company.history_view m USING (event_id)
+    LEFT JOIN company.message_reads r ON r.reader = viewer AND r.event_id =
+        CASE WHEN m.content#>>'{m.relates_to,rel_type}' = 'm.replace'
+             THEN m.content#>>'{m.relates_to,event_id}' ELSE m.event_id END
+    WHERE f.media_id = id;
 $$;
 COMMIT;

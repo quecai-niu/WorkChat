@@ -229,11 +229,8 @@ export class ThreadMessagePreviewViewModel
 
     private async updateFromThread(): Promise<void> {
         const requestId = ++this.previewRequestId;
-        // In the chat window the summary may expose an unopened reply outside its protected bubble.
-        const hideReply =
-            SdkConfig.get("company_chat") &&
-            this.props.timelineRenderingType !== TimelineRenderingType.Notification &&
-            this.props.timelineRenderingType !== TimelineRenderingType.ThreadsList;
+        // Thread lists and notifications share the same policy as the protected room timeline.
+        const hideReply = SdkConfig.get("company_chat");
         const lastReply = hideReply ? undefined : (this.props.thread.replyToEvent ?? undefined);
         this.eventContentListener.setEvent(lastReply, this.onEventContentChanged, this.props.thread.room);
         this.setupMemberListener(lastReply);

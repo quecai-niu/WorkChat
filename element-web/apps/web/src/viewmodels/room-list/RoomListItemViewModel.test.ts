@@ -29,6 +29,7 @@ import { RoomNotificationState } from "../../stores/notifications/RoomNotificati
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { NotificationStateEvents } from "../../stores/notifications/NotificationState";
 import { type MessagePreview, MessagePreviewStore } from "../../stores/message-preview";
+import SdkConfig from "../../SdkConfig";
 import SettingsStore, { type CallbackFn } from "../../settings/SettingsStore";
 import DMRoomMap from "../../utils/DMRoomMap";
 import { DefaultTagID } from "../../stores/room-list-v3/skip-list/tag";
@@ -138,6 +139,24 @@ describe("RoomListItemViewModel", () => {
             await flushPromises();
 
             expect(viewModel.getSnapshot().messagePreview).toBe("Hello world!");
+        });
+
+        it("never requests a managed preview, even with a previous device preference", async () => {
+            vi.spyOn(SettingsStore, "getValue").mockReturnValue(true);
+            const config = vi.spyOn(SdkConfig, "get").mockReturnValue(true);
+            const preview = vi.spyOn(MessagePreviewStore.instance, "getPreviewForRoom");
+            try {
+                viewModel = new RoomListItemViewModel({
+                    room,
+                    client: matrixClient,
+                    roomListStore: SDKContextClass.instance.roomListStore,
+                });
+                await flushPromises();
+                expect(viewModel.getSnapshot().messagePreview).toBeUndefined();
+                expect(preview).not.toHaveBeenCalled();
+            } finally {
+                config.mockRestore();
+            }
         });
 
         it("should not load message preview when disabled", async () => {

@@ -62,11 +62,11 @@ class FileArchive:
                 pass
 
 
-def check_media(txn, media_id: str) -> None:
+def check_media(txn, media_id: str, sender: str) -> None:
     txn.execute(
         """SELECT media_length FROM local_media_repository WHERE media_id = ?
-           AND quarantined_by IS NULL AND media_length IS NOT NULL AND NOT company.hidden_media(?)""",
-        (media_id, media_id),
+           AND quarantined_by IS NULL AND media_length IS NOT NULL AND NOT company.hidden_media(?, ?)""",
+        (media_id, media_id, sender),
     )
     if not txn.fetchone():
         raise SynapseError(403, "附件不可用")

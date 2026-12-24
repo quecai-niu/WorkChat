@@ -308,6 +308,10 @@ def update(client, rid, **command):
     return client.post(COMPANY + "/history", json={"room_id": rid, **command})
 
 
+def reveal(client, rid, event_id, **extra):
+    return update(client, rid, action="open", event_id=event_id, **{"shared": True, **extra})
+
+
 def test_individual_reads_only_for_visible_messages(clients):
     alice, bob, carol, _ = clients
     rid = room(alice, bob)
@@ -325,23 +329,34 @@ def test_individual_reads_only_for_visible_messages(clients):
     assert read(bob, event_ids=[first] * 101).status_code == 400
     assert ok(read(alice, [first]))["readers"] == {first: [], second: []}
     assert ok(read(bob))["readers"] == {first: [], second: []}
-    for _ in range(2):
-        assert ok(read(bob, [second, other]))["readers"] == {first: [], second: ["@bob:lab.test"]}
+    assert ok(read(bob, [second, other]))["readers"] == {first: [], second: []}
+    assert reveal(bob, rid, second, user_id="@carol:lab.test").status_code == 400
+    assert reveal(bob, rid, other).status_code == 404
+    assert reveal(carol, rid, second).status_code == 403
+    assert reveal(alice, rid, second).status_code == 404
+    assert ok(reveal(bob, rid, second))["content"]["body"] == "只查看第二条"
+    assert ok(read(bob))["readers"] == {first: [], second: ["@bob:lab.test"]}
     assert ok(read(alice))["readers"] == {first: [], second: ["@bob:lab.test"]}
     ok(alice.post(f"{MX}/rooms/{rid}/invite", json={"user_id": "@carol:lab.test"}))
     ok(carol.post(f"{MX}/rooms/{rid}/join", json={}))
-    assert ok(read(carol, [second]))["readers"][second] == ["@bob:lab.test", "@carol:lab.test"]
-    assert ok(read(carol, [first], shared=False))["readers"][first] == ["@carol:lab.test"]
+    ok(reveal(carol, rid, second))
+    assert ok(read(carol))["readers"][second] == ["@bob:lab.test", "@carol:lab.test"]
+    ok(reveal(carol, rid, first, shared=False))
+    ok(reveal(carol, rid, first))
+    assert ok(read(carol))["readers"][first] == ["@carol:lab.test"]
     assert ok(read(alice))["readers"][first] == []
     # 投票结束也是 Windows 聊天窗口实际呈现的消息，表情回应则不单独计已读。
     for event_type in ("m.poll.end", "org.matrix.msc3381.poll.end", "m.reaction"):
         path = f"{MX}/rooms/{rid}/send/{event_type}/{uuid.uuid4().hex}"
         event = ok(alice.put(path, json={"body": "结束投票"}))["event_id"]
-        result = ok(read(bob, [event], event_ids=[event]))["readers"]
+        assert reveal(bob, rid, event).status_code == (404 if event_type == "m.reaction" else 200)
+        result = ok(read(bob, event_ids=[event]))["readers"]
         assert result == ({} if event_type == "m.reaction" else {event: ["@bob:lab.test"]})
     ok(alice.put(f"{MX}/rooms/{rid}/redact/{second}/hide", json={}))
+    assert reveal(bob, rid, second).status_code == 404
     assert second not in ok(read(bob, [second]))["readers"]
     ok(update(alice, rid, action="clear"))
+    assert reveal(bob, rid, first).status_code == 404
     assert ok(read(bob, [first]))["readers"] == {}
     ok(bob.post(f"{MX}/rooms/{rid}/leave", json={}))
     assert read(bob).status_code == 403
@@ -350,6 +365,73 @@ def test_individual_reads_only_for_visible_messages(clients):
 def visible(client, rid):
     result = ok(client.get(f"{MX}/rooms/{rid}/messages", params={"dir": "b", "limit": 50}))
     return {entry["event_id"] for entry in result["chunk"]}
+
+
+def test_once_per_account_with_concurrent_requests_edits_and_files(clients):
+    alice, bob, carol, admin = clients
+    rid = room(alice, bob)
+    ok(alice.post(f"{MX}/rooms/{rid}/invite", json={"user_id": "@carol:lab.test"}))
+    ok(carol.post(f"{MX}/rooms/{rid}/join", json={}))
+    text = uuid.uuid4().hex
+    original = send(alice, rid, text)
+    file_id, media = upload(alice, rid, b"private")
+    href = "/_matrix/client/v1/media/download/lab.test/" + media
+    ids = [original, file_id]
+    path = f"{MX}/rooms/{rid}/event/{original}"
+    assert ok(alice.get(path))["content"]["body"] == text
+    assert ok(bob.get(path))["content"]["com.company.covered"] is True
+    assert text not in bob.get(MX + "/sync", params={"timeout": 0}).text
+    assert text not in bob.get(MX + "/sync", params={
+        "timeout": 0, "filter": json.dumps({"event_fields": ["content.body"]}),
+    }).text
+    assert bob.get(href).status_code == 404
+    assert ok(reveal(bob, rid, file_id))["content"]["body"] == "report.txt"
+    assert bob.get(href).content == b"private"
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(lambda _: ok(reveal(bob, rid, original)), range(3)))
+    assert all(r["content"]["body"] == text and 0 < r["remaining_ms"] <= 5000 for r in results)
+    changed = uuid.uuid4().hex
+    edit = send(alice, rid, {
+        "msgtype": "m.text", "body": "* " + changed,
+        "m.new_content": {"msgtype": "m.text", "body": changed},
+        "m.relates_to": {"rel_type": "m.replace", "event_id": original},
+    })
+    assert reveal(bob, rid, edit).status_code == 404
+    assert changed not in bob.get(path).text
+    time.sleep(1)
+    retry = ok(reveal(bob, rid, original))
+    assert retry["content"]["body"] == changed and 0 < retry["remaining_ms"] < 4100
+    time.sleep(retry["remaining_ms"] / 1000 + 0.12)
+    assert ok(reveal(bob, rid, original)) == {"remaining_ms": 0}
+    with httpx.Client(base_url=BASE, timeout=20, trust_env=False) as other_device:
+        password = json.loads(Path(".local/users.json").read_text(encoding="utf-8"))["bob"]
+        login = ok(other_device.post(MX + "/login", json={
+            "type": "m.login.password", "user": "bob", "password": password,
+        }))
+        other_device.headers["Authorization"] = "Bearer " + login["access_token"]
+        try:
+            assert ok(reveal(other_device, rid, original)) == {"remaining_ms": 0}
+            assert other_device.get(href).status_code == 404
+        finally:
+            other_device.post(MX + "/logout", json={})
+    reply = send(alice, rid, {
+        "msgtype": "m.text", "body": "> <@alice:lab.test> " + changed + "\n\n回复",
+        "format": "org.matrix.custom.html", "formatted_body": "<mx-reply>" + changed + "</mx-reply>回复",
+        "m.relates_to": {"m.in_reply_to": {"event_id": original}},
+    })
+    content = ok(reveal(bob, rid, reply))["content"]
+    assert content["body"] == content["formatted_body"] == "回复"
+    assert ok(reveal(bob, rid, file_id)) == {"remaining_ms": 0}
+    assert bob.get(href).status_code == 404 and alice.get(href).content == b"private"
+    assert changed not in bob.get(MX + "/sync", params={"timeout": 0}).text
+    assert set(ok(update(bob, rid, action="readers", event_ids=ids))["expired"]) == set(ids)
+    assert ok(update(carol, rid, action="readers", event_ids=ids))["expired"] == []
+    assert ok(reveal(carol, rid, original))["content"]["body"] == changed
+    assert ok(alice.get(path))["content"]["body"] == text
+    assert {row["event_id"] for row in query(admin, room_id=rid)} >= {original, edit, file_id}
+    assert admin.post(COMPANY + "/archive", json={"operation": "download", "media_id": media}).content == b"private"
+    ok(update(alice, rid, action="clear"))
+    assert reveal(carol, rid, original).status_code == 404
 
 
 def test_clear_for_every_member(clients):
@@ -362,11 +444,14 @@ def test_clear_for_every_member(clients):
     data = os.urandom(512)
     file_event, media = upload(bob, rid, data)
     href = "/_matrix/client/v1/media/download/lab.test/" + media
+    assert alice.get(href).status_code == 404
+    ok(reveal(alice, rid, file_event))
     assert alice.get(href).content == data
     assert first in visible(bob, rid)
     search_query = {"search_categories": {"room_events": {"search_term": text, "filter": {"rooms": [rid]}}}}
     matches = ok(bob.post(MX + "/search", json=search_query))["search_categories"]["room_events"]["results"]
-    assert any(row["result"]["event_id"] == first for row in matches)
+    assert not matches
+    assert ok(alice.post(MX + "/search", json=search_query))["search_categories"]["room_events"]["results"]
     assert update(other, rid, action="clear").status_code == 403
     assert update(bob, rid, action="timer", lifetime_ms=-1).status_code == 400
     ok(update(alice, rid, action="timer", lifetime_ms=60000))
@@ -416,7 +501,8 @@ def test_clear_preserves_other_room_attachment_until_last_reference(clients):
     first = room(carol, bob)
     second = ok(bob.post(MX + "/createRoom", json={"preset": "private_chat"}))["room_id"]
     data = os.urandom(256)
-    _, media = upload(carol, first, data)
+    file_event, media = upload(carol, first, data)
+    ok(reveal(bob, first, file_event))
     uri = "mxc://lab.test/" + media
     forwarded = send(bob, second, {"msgtype": "m.file", "body": "转发", "url": uri})
     request = {"operation": "download", "media_id": media}
@@ -454,7 +540,8 @@ def test_clear_removes_notifications_threads_pinned_content_and_thumbnails(clien
     rid = room(alice, bob)
     text = uuid.uuid4().hex
     root = send(alice, rid, {"msgtype": "m.text", "body": text, "m.mentions": {"user_ids": ["@bob:lab.test"]}})
-    send(bob, rid, {"msgtype": "m.text", "body": "回复" + text, "m.relates_to": {"m.in_reply_to": {"event_id": root}}})
+    assert ok(bob.get(f"{MX}/rooms/{rid}/event/{root}"))["content"]["m.mentions"] == {"user_ids": ["@bob:lab.test"]}
+    send(bob, rid, {"msgtype": "m.text", "body": "回复", "m.relates_to": {"m.in_reply_to": {"event_id": root}}})
     send(alice, rid, {
         "msgtype": "m.text", "body": "话题" + text, "m.relates_to": {
             "rel_type": "m.thread", "event_id": root, "is_falling_back": True, "m.in_reply_to": {"event_id": root},
@@ -465,14 +552,22 @@ def test_clear_removes_notifications_threads_pinned_content_and_thumbnails(clien
     Image.new("RGB", (320, 220), "#008875").save(image, format="PNG")
     uri = ok(alice.post("/_matrix/media/v3/upload?filename=proof.png", content=image.getvalue(),
                         headers={"Content-Type": "image/png"}))["content_uri"]
-    send(alice, rid, {"msgtype": "m.image", "url": uri, "body": "proof.png", "info": {"mimetype": "image/png"}})
+    image_id = send(alice, rid, {"msgtype": "m.image", "url": uri, "body": "proof.png", "info": {"mimetype": "image/png"}})
     media = uri.rsplit("/", 1)[-1]
     thumb = "/_matrix/client/v1/media/thumbnail/lab.test/" + media + "?width=96&height=96&method=scale"
     thread = "/_matrix/client/v1/rooms/" + rid
     paths = [MX + "/notifications?limit=25", thread + "/threads", f"{MX}/rooms/{rid}/initialSync"]
+    assert bob.get(thumb).status_code == 404
+    assert ok(reveal(bob, rid, image_id)) == {"image_revision": image_id}
+    preview = update(bob, rid, action="image", event_id=image_id, image_revision=image_id)
+    assert preview.content == image.getvalue()
+    assert preview.headers["access-control-allow-origin"] == "*" and "no-store" in preview.headers["cache-control"]
+    assert ok(update(bob, rid, action="readers", event_ids=[image_id]))["readers"][image_id] == []
+    ok(reveal(bob, rid, image_id, image_revision=image_id))
     assert bob.get(thumb).status_code == 200
     for path in paths:
-        assert text in json.dumps(ok(bob.get(path)))
+        payload = json.dumps(ok(bob.get(path)))
+        assert root in payload and text not in payload
     ok(update(bob, rid, action="clear"))
     for path in paths:
         assert text not in json.dumps(ok(bob.get(path)))

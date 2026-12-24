@@ -10,6 +10,7 @@ import { createContext } from "react";
 import {
     Direction,
     HTTPError,
+    type IContent,
     type MatrixClient,
     type MatrixEvent,
     Method,
@@ -22,18 +23,33 @@ import {
 
 import { companyApi } from "../utils/managedChat";
 
-type Listener = (readers: readonly string[] | null) => void;
+type Listener = (readers: readonly string[] | null, expired: boolean) => void;
+
+/** Held by the open bubble only. Never place the body on a synced Matrix event. */
+export interface OpenMessage {
+    content: IContent;
+    imageUrl?: string;
+    deadline: number;
+    wallDeadline: number;
+}
+
+interface OpenResult {
+    content?: IContent;
+    remaining_ms?: number;
+    image_revision?: string;
+}
 
 interface RoomState {
     listeners: Map<string, Set<Listener>>;
     readers: Map<string, readonly string[] | null>;
-    pending: Map<string, boolean>;
+    expired: Set<string>;
     timer?: number;
     busy: boolean;
 }
 
 interface Result {
     readers: Record<string, string[]>;
+    expired: string[];
 }
 
 const myReads = new WeakMap<Room, Set<string>>();
@@ -77,7 +93,7 @@ export function managedBadgeDiscount(room: Room, type: NotificationCountType): n
         const actions = event.getPushDetails().actions;
         if (actions && !actions.notify) continue;
         if (type === NotificationCountType.Highlight && !actions?.tweaks.highlight) continue;
-        if (seen.has(event.replacingEventId() ?? event.getId() ?? "")) read++;
+        if (seen.has(event.getId() ?? "")) read++;
         else if (++unread >= count) return 0;
     }
     return complete ? Math.max(0, count - unread) : Math.min(read, count);
@@ -92,13 +108,13 @@ export class MessageReadStore {
     public subscribe(roomId: string, eventId: string, listener: Listener): () => void {
         let state = this.rooms.get(roomId);
         if (!state) {
-            state = { listeners: new Map(), readers: new Map(), pending: new Map(), busy: false };
+            state = { listeners: new Map(), readers: new Map(), expired: new Set(), busy: false };
             this.rooms.set(roomId, state);
         }
         const set = state.listeners.get(eventId) ?? new Set<Listener>();
         set.add(listener);
         state.listeners.set(eventId, set);
-        if (state.readers.has(eventId)) listener(state.readers.get(eventId)!);
+        if (state.readers.has(eventId)) listener(state.readers.get(eventId)!, state.expired.has(eventId));
         this.schedule(roomId, state, 60);
         return () => {
             set.delete(listener);
@@ -107,13 +123,96 @@ export class MessageReadStore {
         };
     }
 
-    /** Record only a rendered message. Never turn a private receipt into a public one on retry. */
-    public reveal(roomId: string, eventId: string, shared: boolean): void {
+    /** A click always asks the server, even when the bubble was recently opened on this device. */
+    public async open(
+        roomId: string,
+        eventId: string,
+        shared: boolean,
+        signal: AbortSignal,
+    ): Promise<OpenMessage | null> {
         const state = this.rooms.get(roomId);
-        if (!state?.listeners.has(eventId) || state.pending.has(eventId)) return;
-        if (state.readers.get(eventId)?.includes(this.client.getSafeUserId())) return;
-        state.pending.set(eventId, shared);
-        this.schedule(roomId, state, 30);
+        if (!state?.listeners.has(eventId) || state.expired.has(eventId)) return null;
+        const params = { room_id: roomId, event_id: eventId, shared };
+        const opts = { prefix: companyApi, localTimeoutMs: 5000, abortSignal: signal };
+        const check = (): void => {
+            if (signal.aborted || this.rooms.get(roomId) !== state || !state.listeners.has(eventId)) {
+                throw new Error("Message no longer mounted");
+            }
+        };
+        const claim = (revision?: string): Promise<OpenResult> =>
+            this.client.http.authedRequest(
+                Method.Post,
+                "/history",
+                undefined,
+                { ...params, action: "open", image_revision: revision },
+                opts,
+            );
+        let url: string | undefined;
+        try {
+            let result = await claim();
+            check();
+            if (result.image_revision) {
+                const revision = result.image_revision;
+                const blob = await this.client.http.authedRequest<Blob>(
+                    Method.Post,
+                    "/history",
+                    undefined,
+                    { ...params, action: "image", image_revision: revision },
+                    { ...opts, rawResponseBody: true, localTimeoutMs: 60000 },
+                );
+                check();
+                const image = new Image();
+                url = URL.createObjectURL(blob);
+                image.src = url;
+                await image.decode();
+                check();
+                if (!image.naturalWidth || document.hidden) throw new Error("Image not ready");
+                result = await claim(revision);
+                check();
+            }
+            const remaining = result.remaining_ms;
+            if (remaining === 0 || state.expired.has(eventId)) {
+                this.expire(roomId, eventId);
+                return null;
+            }
+            if (
+                !result.content ||
+                typeof remaining !== "number" ||
+                !Number.isFinite(remaining) ||
+                remaining <= 0 ||
+                remaining > 5000 ||
+                result.image_revision
+            ) {
+                throw new Error("Missing or invalid viewing window");
+            }
+            const opened = {
+                content: result.content,
+                imageUrl: url,
+                deadline: performance.now() + remaining,
+                wallDeadline: Date.now() + remaining,
+            };
+            const readers = state.readers.get(eventId) ?? [];
+            const me = this.client.getSafeUserId();
+            if (!readers.includes(me)) {
+                const next = [...readers, me];
+                state.readers.set(eventId, next);
+                state.listeners.get(eventId)?.forEach((listener) => listener(next, false));
+            }
+            this.updateBadge(roomId, state);
+            void this.advanceNotifications(roomId, state).catch(() => this.refresh());
+            url = undefined; // The mounted bubble owns the object URL until expiry.
+            return opened;
+        } finally {
+            if (url) URL.revokeObjectURL(url);
+        }
+    }
+
+    /** Expiry is irreversible for all copies of this event, including an open thread. */
+    public expire(roomId: string, eventId: string): void {
+        const state = this.rooms.get(roomId);
+        if (!state || state.expired.has(eventId)) return;
+        state.expired.add(eventId);
+        state.listeners.get(eventId)?.forEach((listener) => listener(state.readers.get(eventId) ?? null, true));
     }
 
     public refresh = (): void => {
@@ -127,7 +226,7 @@ export class MessageReadStore {
 
     private release(roomId: string, state: RoomState): boolean {
         if (this.rooms.get(roomId) !== state) return true;
-        if (state.listeners.size || state.pending.size) return false;
+        if (state.listeners.size) return false;
         window.clearTimeout(state.timer);
         this.rooms.delete(roomId);
         return true;
@@ -141,55 +240,52 @@ export class MessageReadStore {
 
     private async poll(roomId: string, state: RoomState): Promise<void> {
         if (this.release(roomId, state)) return;
-        if (!state.pending.size && document.hidden) return;
+        if (document.hidden) return;
         state.busy = true;
         let failed = false;
         let denied = false;
-        let acknowledged = false;
         try {
-            const ids = [...new Set([...state.pending.keys(), ...state.listeners.keys()])];
+            const ids = [...state.listeners.keys()];
             for (let i = 0; i < ids.length; i += 100) {
                 const eventIds = ids.slice(i, i + 100);
-                const shared = eventIds.every((id) => state.pending.get(id) !== false);
-                const seen = eventIds.filter((id) => state.pending.get(id) === shared);
                 const result = await this.client.http.authedRequest<Result>(
                     Method.Post,
                     "/history",
                     undefined,
-                    { action: "readers", room_id: roomId, event_ids: eventIds, seen, shared },
+                    { action: "readers", room_id: roomId, event_ids: eventIds },
                     { prefix: companyApi, localTimeoutMs: 10000 },
                 );
                 if (this.rooms.get(roomId) !== state) return;
-                for (const id of seen) state.pending.delete(id);
+                for (const id of result.expired ?? []) this.expire(roomId, id);
                 for (const id of eventIds) {
                     const next = result.readers[id] ?? null;
                     const old = state.readers.get(id);
+                    // A poll started before a click must not undo the newly confirmed receipt.
+                    const me = this.client.getSafeUserId();
+                    if (next && old?.includes(me) && !next.includes(me)) continue;
                     if (next && old && next.length === old.length && next.every((v, j) => old[j] === v)) continue;
                     state.readers.set(id, next);
-                    state.listeners.get(id)?.forEach((listener) => listener(next));
+                    state.listeners.get(id)?.forEach((listener) => listener(next, state.expired.has(id)));
                 }
-                if (seen.length) acknowledged = true;
             }
             this.updateBadge(roomId, state);
-            if (acknowledged) await this.advanceNotifications(roomId, state);
         } catch (error) {
             if (this.rooms.get(roomId) !== state) return;
             failed = true;
             denied = error instanceof HTTPError && [401, 403].includes(error.httpStatus ?? 0);
             if (denied) {
                 // Access has been revoked. Do not replay old reads or keep showing a membership list.
-                state.pending.clear();
                 state.readers.clear();
                 const room = this.client.getRoom(roomId);
                 if (room) myReads.delete(room);
             }
             for (const [id, listeners] of state.listeners) {
-                if (!state.readers.has(id)) listeners.forEach((listener) => listener(null));
+                if (!state.readers.has(id)) listeners.forEach((listener) => listener(null, state.expired.has(id)));
             }
         } finally {
             state.busy = false;
             if (!this.release(roomId, state) && !denied) {
-                this.schedule(roomId, state, failed ? 10000 : state.pending.size ? 30 : 5000);
+                this.schedule(roomId, state, failed ? 10000 : 5000);
             }
         }
     }
@@ -222,7 +318,7 @@ export class MessageReadStore {
         let last;
         for (const event of events.slice(start + 1)) {
             if (!incoming(event, userId)) continue;
-            const id = event.replacingEventId() ?? event.getId();
+            const id = event.getId();
             if (!id || !state.readers.get(id)?.includes(userId)) break;
             last = event;
         }

@@ -27,7 +27,7 @@ import {
 import { logger } from "matrix-js-sdk/src/logger";
 import { waitFor } from "test-utils-rtl";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkEvent, tearDownAfterTest } from "test-utils";
+import { flushPromises, mkEvent, tearDownAfterTest } from "test-utils";
 
 import { NotificationLevel } from "../../../../stores/notifications/NotificationLevel";
 import { TimelineRenderingType } from "../../../../contexts/RoomContext";
@@ -449,14 +449,16 @@ describe("ThreadMessagePreviewViewModel", () => {
         expect(vm.getSnapshot().showDisplayName).toBe(true);
     });
 
-    it("keeps the last reply out of managed room summaries while retaining list and notification previews", async () => {
+    it("keeps the last reply out of managed room summaries, lists and notifications", async () => {
         vi.spyOn(SdkConfig, "get").mockImplementation((key: string) => key === "company_chat");
         const { vm } = makePreviewVm();
         tearDownAfterTest(vm);
         expect(vm.getSnapshot().isVisible).toBe(false);
         for (const type of [TimelineRenderingType.ThreadsList, TimelineRenderingType.Notification]) {
             vm.setTimelineRenderingType(type);
-            await waitFor(() => expect(vm.getSnapshot().isVisible).toBe(true));
+            await flushPromises();
+            expect(vm.getSnapshot().isVisible).toBe(false);
+            expect(vm.getSnapshot().previewContent).toBeUndefined();
             vm.setTimelineRenderingType(TimelineRenderingType.Room);
             expect(vm.getSnapshot().isVisible).toBe(false);
             expect(vm.getSnapshot().previewContent).toBeUndefined();

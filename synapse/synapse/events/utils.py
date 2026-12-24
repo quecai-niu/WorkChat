@@ -272,6 +272,11 @@ class EventClientSerializer:
         )
         # We didn't pass a filter, so the event can't have been filtered out.
         assert serialized is not None
+        if self._config.retention.managed_history:
+            from company_chat.message_reads import cover_event
+
+            reader = config.requester.user.to_string() if config.requester else None
+            return cover_event(serialized, reader, event.event)
         return serialized
 
     async def _prepare_serialization(
@@ -422,6 +427,17 @@ class EventClientSerializer:
             next(serialized) if isinstance(event, FilteredEvent) else event
             for event in events
         )
+        if self._config.retention.managed_history:
+            from company_chat.message_reads import cover_event
+
+            reader = config.requester.user.to_string() if config.requester else None
+            return [
+                cover_event(result, reader, event.event)
+                if isinstance(event, FilteredEvent)
+                else result
+                for event, result in zip(events, stitched)
+                if result is not None
+            ]
         return [event for event in stitched if event is not None]
 
     def serialize_synthetic_event(

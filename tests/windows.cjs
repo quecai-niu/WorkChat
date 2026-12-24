@@ -174,8 +174,36 @@ async function test() {
         await login("bob");
         await button("稍后").click({ timeout: 2000 }).catch(() => {});
         await button("确定").click({ timeout: 1000 }).catch(() => {});
+        // 在隔离配置中模拟旧版已打开所有预览。截取发给系统的参数，避免真弹出通知。
+        const enabled = await page.evaluate(async () => {
+            window.testPopups = [];
+            window.Notification = class {
+                static permission = "granted";
+                constructor(title, options) { window.testPopups.push({ title, body: options.body }); }
+                close() {}
+            };
+            const keys = ["notificationsEnabled", "notificationBodyEnabled", "RoomList.showMessagePreview"];
+            for (const key of keys) await window.mxSettingsStore.setValue(key, null, "device", true);
+            return keys.map((key) => window.mxSettingsStore.getValue(key));
+        });
+        assert.deepEqual(enabled, [true, true, true]);
+        const tile = page.locator(".mx_RoomListItemView").filter({ hasText: title }).first();
+        await expect(tile).toBeVisible();
+        const secret = "通知正文" + randomUUID();
+        const notice = await send(secret);
+        const popups = () => page.evaluate((name) => window.testPopups.filter((p) => p.title.includes(name)), title);
+        await expect.poll(async () => (await popups()).length, { timeout: 13000 }).toBeGreaterThan(0);
+        assert.ok((await popups()).every((p) => p.body === "" && !p.title.includes(secret)));
+        await expect(tile).not.toContainText(secret);
+        await expect(tile).not.toContainText("请使用最新版 WorkChat 点击查看");
+        await page.evaluate(() => window.mxSettingsStore.setValue("notificationsEnabled", null, "device", false));
         await message(title).first().click();
         await button("聊天记录").waitFor();
+        await expect(bubble(notice.event_id).locator(".mx_ManagedMessage_mask")).toBeVisible();
+        const receipt = await api("bob", company + "/history", { action: "readers", room_id, event_ids: [notice.event_id] });
+        assert.deepEqual(receipt.readers[notice.event_id], []);
+        await change("clear");
+        console.log("通过旧版已开启预览时的通知正文、会话列表与未读检查");
         const reminder = page.getByRole("note").filter({ hasText: "请勿截图、拍照或分享聊天内容。" });
         await expect(reminder).toBeVisible();
         await button("确定").click({ timeout: 1200 }).catch(() => {});

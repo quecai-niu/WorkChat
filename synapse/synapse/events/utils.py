@@ -1,3 +1,4 @@
+# Modified by WorkChat, 2026-12-24.
 #
 # This file is licensed under the Affero General Public License (AGPL) version 3.
 #

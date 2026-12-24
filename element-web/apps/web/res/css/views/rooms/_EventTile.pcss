@@ -515,30 +515,85 @@ $left-gutter: 64px;
 
 .mx_ManagedMessage_area {
     position: relative;
-    min-width: 5rem;
-    min-height: 1.5rem;
+    min-width: min(100%, 6rem);
     max-width: 100%;
 }
 
-.mx_ManagedMessage_body[aria-hidden="true"] {
-    /* Keep the original geometry for scroll anchoring, including images and quoted messages. */
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
+.mx_ManagedMessage_mask,
+.mx_ManagedMessage_expired {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-height: var(--cpd-space-8x);
+    width: 100%;
+    border: 0;
+    border-radius: var(--cpd-space-2x);
+    padding: var(--cpd-space-1x) var(--cpd-space-2x);
+    font-size: var(--cpd-font-size-body-sm);
+    color: var(--cpd-color-text-secondary);
     user-select: none;
 }
 
 .mx_ManagedMessage_mask {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    border-radius: var(--cpd-space-2x);
+    cursor: pointer;
     background: var(--cpd-color-bg-subtle-secondary);
-    color: var(--cpd-color-text-secondary);
-    font-size: var(--cpd-font-size-body-sm);
+    font-family: inherit;
+
+    &:disabled {
+        cursor: progress;
+    }
+
+    > span {
+        grid-area: 1 / 1;
+    }
+
+    .mx_ManagedMessage_hint {
+        visibility: hidden;
+    }
+
+    &:hover,
+    &:focus-visible {
+        color: var(--cpd-color-text-action-accent);
+
+        .mx_ManagedMessage_label {
+            visibility: hidden;
+        }
+
+        .mx_ManagedMessage_hint {
+            visibility: visible;
+        }
+    }
+}
+
+.mx_ManagedMessage_timer,
+.mx_ManagedMessage_hide {
+    color: var(--cpd-color-text-action-accent);
+    font-size: var(--cpd-font-size-body-xs);
+    font-variant-numeric: tabular-nums;
+    margin-block-start: var(--cpd-space-1x);
     user-select: none;
-    pointer-events: none;
+}
+
+.mx_ManagedMessage_hide,
+.mx_ManagedMessage_image {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.mx_ManagedMessage_image {
+    display: block;
+    max-width: 100%;
+    cursor: zoom-in;
+
+    img {
+        display: block;
+        max-width: min(100%, 22rem);
+        max-height: 18rem;
+        border-radius: var(--cpd-space-2x);
+        object-fit: contain;
+    }
 }
 
 .mx_ManagedMessage_body {

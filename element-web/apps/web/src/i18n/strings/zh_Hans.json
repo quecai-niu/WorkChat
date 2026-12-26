@@ -2923,7 +2923,7 @@
             "room_list_heading": "房间列表",
             "show_avatars_pills": "在用户、房间与事件提及中显示头像",
             "show_polls_button": "显示投票按钮",
-            "startup_window_behaviour_label": "启动时的窗口行为",
+            "startup_window_behaviour_label": "开机自启",
             "surround_text": "当键入特殊字符时圈选文字",
             "time_heading": "显示时间",
             "user_timezone": "设置时区"
@@ -3094,10 +3094,10 @@
             "title": "边栏"
         },
         "start_automatically": {
-            "disabled": "否",
-            "enabled": "是",
-            "label": "登录时启动 %(brand)s",
-            "minimised": "最小化"
+            "disabled": "关闭",
+            "enabled": "开启",
+            "label": "登录电脑后自动启动 %(brand)s",
+            "minimised": "启动后最小化"
         },
         "tac_only_notifications": "在其他消息列选项卡中仅显示通知",
         "use_12_hour_format": "以 12 小时制显示时间戳（例如：下午 2:30）",

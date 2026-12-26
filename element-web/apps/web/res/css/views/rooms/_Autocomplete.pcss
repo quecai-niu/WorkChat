@@ -1,3 +1,5 @@
+/* Modified by WorkChat, 2026-12-26. */
+
 .mx_Autocomplete {
     position: absolute;
     bottom: 0;
@@ -95,4 +97,66 @@
     color: $primary-content;
     font-weight: 400;
     opacity: 0.4;
+}
+
+.mx_Autocomplete.mx_Autocomplete_groupMembers {
+    box-sizing: border-box;
+    inset-inline-start: 0;
+    bottom: var(--cpd-space-1x);
+    width: min(100%, 15rem);
+    padding: var(--cpd-space-1x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: var(--cpd-space-2x);
+    background: var(--cpd-color-bg-canvas-default);
+    box-shadow: 0 4px 16px $composer-shadow-color;
+
+    .mx_Autocomplete_ProviderSection {
+        border-bottom: 0;
+    }
+
+    .mx_Autocomplete_provider_name {
+        display: none;
+    }
+
+    .mx_Autocomplete_Completion_container_pill {
+        height: auto;
+        max-height: min(11.25rem, 40cqh);
+        margin: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .mx_Autocomplete_Completion_pill {
+        height: 2.25rem;
+        padding: 0 var(--cpd-space-2x);
+        border-radius: var(--cpd-space-1x);
+        gap: var(--cpd-space-2x);
+
+        > * {
+            margin: 0;
+        }
+
+        &.selected,
+        &:hover {
+            background: var(--cpd-color-bg-action-secondary-hovered);
+        }
+    }
+
+    .mx_Autocomplete_Completion_title {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .mx_Autocomplete_Completion_subtitle,
+    .mx_Autocomplete_Completion_description:empty {
+        display: none;
+    }
+
+    .mx_Autocomplete_Completion_description {
+        min-width: auto;
+        margin-inline-start: auto;
+        color: var(--cpd-color-text-secondary);
+        font-size: $font-12px;
+    }
 }

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-26.
 Copyright 2026 Element Creations Ltd.
 
 SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
@@ -60,6 +61,13 @@ vi.mock("electron", () => ({
     session: { defaultSession },
 }));
 
+const receipts = vi.hoisted(() => new Map<string, number>());
+vi.mock("electron-store", () => ({
+    default: class {
+        public get = receipts.get.bind(receipts);
+        public set = receipts.set.bind(receipts);
+    },
+}));
 vi.mock("./store.js", () => ({
     default: { instance: mockStore },
     clearData: vi.fn(),
@@ -177,6 +185,42 @@ describe("getConfig", () => {
 
         expect(handler({})).toStrictEqual(config);
         expect(getConfig).toHaveBeenCalled();
+    });
+});
+
+describe("WorkChat notice", () => {
+    const mainFrame = { url: "vector://vector/webapp/index.html" };
+    const sender = { mainFrame };
+    const event = { sender, senderFrame: mainFrame };
+    const notice = ipcHandlers["workchat-notice"];
+
+    beforeEach(() => {
+        receipts.clear();
+        vi.mocked(getConfig).mockReturnValue({ brand: "WorkChat", help_url: "", web_base_url: "", company_chat: true });
+        vi.stubGlobal("mainWindow", { webContents: sender });
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("records only an explicit confirmation for the account and current revision", () => {
+        expect(notice(event, ARGS[0])).toBe(false);
+        expect(receipts.size).toBe(0);
+        expect(notice(event, ARGS[0], true)).toBe(true);
+        expect(notice(event, ARGS[0])).toBe(true);
+        expect(notice(event, "@bob:example.org")).toBe(false);
+        const [key] = receipts.keys();
+        expect(key).toMatch(/^[0-9a-f]{64}$/);
+        receipts.set(key, 0);
+        expect(notice(event, ARGS[0])).toBe(false);
+    });
+
+    it("rejects embedded frames, external pages and invalid identifiers", () => {
+        expect(() => notice({ ...event, senderFrame: { ...mainFrame } }, ARGS[0], true)).toThrow();
+        expect(() => notice(event, undefined, true)).toThrow();
+        const other = { mainFrame: { url: "https://example.org/" } };
+        vi.stubGlobal("mainWindow", { webContents: other });
+        expect(() => notice({ sender: other, senderFrame: other.mainFrame }, ARGS[0], true)).toThrow();
+        expect(receipts.size).toBe(0);
     });
 });
 

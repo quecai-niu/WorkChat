@@ -142,7 +142,8 @@ async function test() {
             await expect(page.locator("html")).toHaveAttribute("lang", language);
             await expect.poll(() => app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items[0].label)).toBe(menu);
         };
-        const login = async (name) => {
+        const acknowledge = button("我已了解，进入聊天");
+        const login = async (name, confirmed = false) => {
             if (!(await page.locator("input[name=username]").isVisible())) {
                 await message("登录").first().waitFor();
                 await expect(page.locator('a[href="#/register"]')).toBeHidden();
@@ -161,7 +162,17 @@ async function test() {
             await page.locator("input[name=password]").press("Enter");
             tokens.set("window", (await (await signedIn).json()).access_token);
             await mark.waitFor();
-            await button("我已了解，进入聊天").click();
+            if (confirmed) {
+                await page.locator(".mx_RoomListItemView").first().waitFor();
+                await expect(acknowledge).toHaveCount(0);
+            } else {
+                await acknowledge.click();
+            }
+        };
+        const logout = async () => {
+            await page.evaluate(() => window.mxDispatcher.dispatch({ action: "logout" }));
+            await mark.waitFor({ state: "detached" });
+            tokens.delete("window");
         };
         const recognize = async (name) => {
             const photo = await win.evaluate(async (window) => {
@@ -367,8 +378,8 @@ async function test() {
         assert.equal(match.user_id, "@bob:lab.test");
         console.log("通过取消、成功写入、断网补报、去重，截图支持区域", match.supporting_regions);
         await page.reload();
-        await button("我已了解，进入聊天").click();
         await message(after).first().waitFor({ timeout: 18000 });
+        await expect(acknowledge).toHaveCount(0);
         await expect(reminder).toBeVisible();
         for (const text of [initial, before, prior]) await hidden(text);
         console.log("通过重新加载后历史不恢复");
@@ -528,16 +539,13 @@ async function test() {
         await expect(message(copy).locator("summary")).toContainText("2 人已读");
         await win.evaluate((window) => window.hide());
         await page.reload();
-        await button("我已了解，进入聊天").click();
-        await expect(message(copy).locator(".mx_ManagedMessage_expired")).toBeVisible();
+        await expect(message(copy).locator(".mx_ManagedMessage_expired")).toBeVisible({ timeout: 18000 });
+        await expect(acknowledge).toHaveCount(0);
         await expect(message("yes").locator(".mx_ManagedMessage_mask")).toBeVisible();
         console.log("通过悬停只提示、独立已读、重载不恢复、其他成员独立计时、复制标记及归档原文核对");
 
         const old = await mark.getAttribute("src");
-        await page.reload();
-        await button("退出登录").click();
-        await mark.waitFor({ state: "detached" });
-        tokens.delete("window");
+        await logout();
         await login("alice");
         assert.ok(await mark.getAttribute("src") !== old);
         await button("稍后").click({ timeout: 2000 }).catch(() => {});
@@ -642,6 +650,12 @@ async function test() {
         if (process.env.CHAT_TEST_ATTENTION === "1") {
             await testAttention(app, win, () => send("新消息提醒" + title, "bob"));
         }
+        await logout();
+        await login("alice", true);
+        const stored = fs.readFileSync(path.join(profile, "workchat-notices.json"), "utf8");
+        assert.equal(Object.keys(JSON.parse(stored)).length, 2);
+        assert.doesNotMatch(stored, /alice|bob|lab\.test/);
+        console.log("通过刷新免确认、换号独立确认、同一账号重新登录免确认和本机保存内容检查");
     } catch (error) {
         console.error("测试配置目录", profile);
         if (page) await page.screenshot({ path: path.join(profile, "failure.png"), timeout: 2000 }).catch(() => {});

@@ -140,6 +140,7 @@ declare global {
         getMainProcessLogs(): Promise<string>;
         onGroupInvitePending?(listener: () => void): () => void;
         onGroupInvite?(listener: (code: string) => void): () => void;
+        workchatNotice?(userId: string, acknowledge?: boolean): Promise<boolean>;
         saveChatWindow?(): Promise<boolean>;
         onWindowsUpdate?(listener: (message: string, percent: number | null) => void): () => void;
         // X.509 hardware key IPC

@@ -69,7 +69,8 @@ export function ManagedScreen({ client, children }: Props): JSX.Element {
     const [failed, setFailed] = useState(false);
     const [ready, setReady] = useState(false);
     const [bubbleReady, setBubbleReady] = useState(false);
-    const [accepted, setAccepted] = useState(false);
+    const [accepted, setAccepted] = useState<boolean>();
+    const userId = client.getUserId();
     const [target, setTarget] = useState(document.fullscreenElement ?? document.body);
     const [pixelRatio, setPixelRatio] = useState(window.devicePixelRatio);
     // Keep enough periods in small photos on scaled Windows displays without losing distant captures to JPEG.
@@ -94,8 +95,35 @@ export function ManagedScreen({ client, children }: Props): JSX.Element {
     }, [reads]);
 
     useEffect(() => {
-        if (accepted && window.electron?.saveChatWindow) return retryPendingCaptures(client);
-    }, [accepted, client]);
+        let active = true;
+        const check = userId && window.electron?.workchatNotice?.(userId);
+        if (check) {
+            void check
+                .catch(() => false)
+                .then((confirmed) => {
+                    if (active) setAccepted(confirmed);
+                });
+        } else {
+            setAccepted(false);
+        }
+        return () => {
+            active = false;
+        };
+    }, [userId]);
+
+    const acknowledge = (): void => {
+        if (userId) {
+            void window.electron?.workchatNotice?.(userId, true).catch(() => {
+                // A read-only profile can still acknowledge for this session.
+            });
+        }
+        setAccepted(true);
+    };
+
+    const marksReady = ready && bubbleReady && !failed;
+    useEffect(() => {
+        if (accepted && marksReady && window.electron?.saveChatWindow) return retryPendingCaptures(client);
+    }, [accepted, marksReady, client]);
 
     useEffect(() => {
         const update = (): void => setTarget(document.fullscreenElement ?? document.body);
@@ -144,7 +172,6 @@ export function ManagedScreen({ client, children }: Props): JSX.Element {
         };
     }, [client, attempt]);
 
-    const marksReady = ready && bubbleReady;
     return (
         <>
             {image?.bubble_png && (
@@ -196,7 +223,7 @@ export function ManagedScreen({ client, children }: Props): JSX.Element {
                     </div>,
                     target,
                 )}
-            {marksReady && accepted && !failed ? (
+            {marksReady && accepted ? (
                 <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
                     <GroupInbox client={client} />
                     <div
@@ -216,22 +243,32 @@ export function ManagedScreen({ client, children }: Props): JSX.Element {
             ) : (
                 <main style={{ display: "grid", height: "100dvh", placeItems: "center" }}>
                     <section style={{ maxWidth: 440, padding: 32, lineHeight: 1.7 }}>
-                        <h1>{_t("company_chat|title")}</h1>
-                        <p>{_t("company_chat|notice")}</p>
+                        {accepted === false && (
+                            <>
+                                <h1>{_t("company_chat|title")}</h1>
+                                <p>{_t("company_chat|notice")}</p>
+                            </>
+                        )}
                         <div role="status">
-                            {failed ? _t("company_chat|failed") : !marksReady && _t("company_chat|loading")}
+                            {failed
+                                ? _t("company_chat|failed")
+                                : (!marksReady || accepted === undefined) && _t("company_chat|loading")}
                         </div>
                         <div style={{ display: "flex", gap: 12, marginTop: 24 }}>
                             {failed ? (
                                 <Button onClick={() => setAttempt(attempt + 1)}>{_t("action|retry")}</Button>
                             ) : (
-                                <Button disabled={!marksReady} onClick={() => setAccepted(true)}>
-                                    {_t("company_chat|acknowledge")}
+                                accepted === false && (
+                                    <Button disabled={!marksReady} onClick={acknowledge}>
+                                        {_t("company_chat|acknowledge")}
+                                    </Button>
+                                )
+                            )}
+                            {(failed || accepted === false) && (
+                                <Button kind="secondary" onClick={() => dis.dispatch({ action: "logout" })}>
+                                    {_t("action|logout")}
                                 </Button>
                             )}
-                            <Button kind="secondary" onClick={() => dis.dispatch({ action: "logout" })}>
-                                {_t("action|logout")}
-                            </Button>
                         </div>
                     </section>
                 </main>

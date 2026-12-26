@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -19,6 +20,7 @@ import {
     nativeImage,
     session,
 } from "electron";
+import ElectronStore from "electron-store";
 
 import IpcMainEvent = Electron.IpcMainEvent;
 import { randomArray } from "./utils.js";
@@ -274,6 +276,30 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
 });
 
 ipcMain.handle("getConfig", getConfig);
+
+// Keep notice receipts separate from the session, which is wiped on sign-out.
+// Bump only when the notice changes, never on routine application upgrades.
+const noticeRevision = 1;
+ipcMain.handle("workchat-notice", (event, userId: unknown, acknowledge = false): boolean => {
+    const win = global.mainWindow;
+    if (
+        !getConfig().company_chat ||
+        !win ||
+        event.sender !== win.webContents ||
+        !event.senderFrame ||
+        event.senderFrame !== win.webContents.mainFrame ||
+        !event.senderFrame.url.startsWith("vector://vector/webapp/") ||
+        typeof userId !== "string" ||
+        !userId.startsWith("@") ||
+        userId.length > 255
+    ) {
+        throw new Error("Invalid WorkChat notice request");
+    }
+    const receipts = new ElectronStore<Record<string, number>>({ name: "workchat-notices" });
+    const key = createHash("sha256").update(userId).digest("hex");
+    if (acknowledge === true) receipts.set(key, noticeRevision);
+    return receipts.get(key) === noticeRevision;
+});
 
 ipcMain.handle("saveChatWindow", async (event): Promise<boolean> => {
     const win = global.mainWindow;

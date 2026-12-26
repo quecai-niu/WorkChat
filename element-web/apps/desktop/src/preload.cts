@@ -122,6 +122,10 @@ contextBridge.exposeInMainWorld("electron", {
         };
     },
 
+    async workchatNotice(userId: string, acknowledge = false): Promise<boolean> {
+        return ipcRenderer.invoke("workchat-notice", userId, acknowledge);
+    },
+
     async saveChatWindow(): Promise<boolean> {
         return ipcRenderer.invoke("saveChatWindow");
     },

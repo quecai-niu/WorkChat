@@ -1,7 +1,7 @@
 ![WorkChat · 自托管的 Windows 团队聊天](docs/assets/workchat.svg)
 
 <p align="center">
-  <strong>Windows x64　·　WorkChat 1.12.50　·　Ubuntu 24.04　·　PostgreSQL 16</strong>
+  <strong>Windows x64　·　WorkChat 1.12.51　·　Ubuntu 24.04　·　PostgreSQL 16</strong>
 </p>
 
 <p align="center">
@@ -48,6 +48,8 @@ WorkChat 是一套基于 Matrix 的自托管团队聊天系统。成员使用 Wi
 | 使用场景 | 实际行为 |
 | --- | --- |
 | 找人和入群 | 用 10 位数字用户名查找联系人。按 `Ctrl + K` 搜索 9 位群号或粘贴邀请链接。默认由群主或管理员审核，群主可以改为直接加入或仅限邀请。 |
+| 群聊提及 | 输入 `@` 可查看群成员头像和昵称。继续输入昵称或 10 位账号筛选，点击或用方向键和回车选人。可连续选择多人，按 `Esc` 退出选择。 |
+| 登录时启动 | 在「设置 → 偏好 → 启动时的窗口行为」中，将「登录时启动内部聊天」设为「是」或「最小化」。选「否」可关闭。 |
 | 逐条阅读 | 左击收到的消息后记录该条已读，5 秒后显示“已销毁”。图片加载成功才开始倒计时，放大的图片也会到时关闭。自己发的消息在右侧，可重复展开和收起。 |
 | 消息提醒 | 会话列表、话题摘要和 Windows 通知都隐藏正文。保留未读数、托盘闪烁和任务栏提醒。 |
 | 清理会话 | 任一成员都能为全员清空当前会话，或修改整个会话共用的保留时间。服务器按清理范围移除正文、检索数据及无其他引用的附件。 |
@@ -155,8 +157,8 @@ node deploy/windows-release.cjs sign production
 
 | 输出 | 用途 |
 | --- | --- |
-| `dist/WorkChat/WorkChat-1.12.50-x64.exe` | Windows 首次安装包，预先绑定本站域名与更新公钥 |
-| `dist/releases/WorkChat/1.12.50/` | 经过核对的安装包、发布清单、公钥、块表及可用时的增量包 |
+| `dist/WorkChat/WorkChat-1.12.51-x64.exe` | Windows 首次安装包，预先绑定本站域名与更新公钥 |
+| `dist/releases/WorkChat/1.12.51/` | 经过核对的安装包、发布清单、公钥、块表及可用时的增量包 |
 | `.local/production/windows-release.dpapi` | 由当前 Windows 账号保护的发布私钥材料，仅留在受控发布机 |
 | `deploy/windows-public.pem` | 编译时嵌入客户端的公钥，来自本次初始化 |
 
@@ -164,7 +166,7 @@ node deploy/windows-release.cjs sign production
 
 ## 发布更新
 
-从旧版本升级到 1.12.50 时，请同步部署服务端扩展、Synapse 修改和数据库结构，再发布 Windows 更新。旧客户端收到的新消息只显示升级提示，升级后可点击查看。
+已部署 1.12.50 的站点可直接发布 1.12.51 客户端，群聊提及沿用现有服务端的定向提醒。更早的站点需先同步部署 1.12.50 引入的服务端扩展、Synapse 修改和数据库结构，再发布 Windows 更新。旧客户端收到的新消息只显示升级提示，升级后可点击查看。
 
 1. 在 [打包配置](deploy/package.cjs) 中递增 WorkChat 的 `version`，保留本地前一版的发布目录。重新构建并签名，同一版本不能覆盖成另一份内容。
 2. 将新版本目录内的 `.exe`、同名版本的 `.json`、可用时的 `.delta` 和 `public.der` 放入服务器的 `/opt/workchat/updates/`。确认安装包和清单都已到位，再以原子替换方式更新 `release.json`。保留本地 `.blockmap` 供下次生成增量包。
@@ -173,9 +175,9 @@ node deploy/windows-release.cjs sign production
 <details>
 <summary>增量更新、独立下载站和可选登录集成</summary>
 
-- 已生成服务器包并签名后，可用 `python deploy/stage-release.py 1.12.50 chat.example.org ubuntu@chat.example.org --base 1.12.49` 上传到 SSH 用户主目录下的 `workchat-stage-1.12.50/`。脚本跳过校验一致的文件，尝试在原站用上一版合成整包，并核对 SHA-256。它只准备文件，仍需按上面的步骤切换版本。
+- 已生成服务器包并签名后，可用 `python deploy/stage-release.py 1.12.51 chat.example.org ubuntu@chat.example.org --base 1.12.50` 上传到 SSH 用户主目录下的 `workchat-stage-1.12.51/`。脚本跳过校验一致的文件，尝试在原站用上一版合成整包，并核对 SHA-256。它只准备文件，仍需按上面的步骤切换版本。
 - 有可用的旧安装包和块表、且能节省超过 10% 时才考虑生成增量包。客户端最终校验完整安装包。首次安装或缺少可用基准时会下载全包。
-- 默认从聊天站点下载。如需使用 R2 等独立存储，请在构建前将 [发布工具](deploy/windows-delta.cjs) 和 [客户端校验逻辑](element-web/apps/desktop/src/windows-delta.ts) 的 `downloads.example.org` 换成自己的 HTTPS 下载域名，并同步测试样例。先签名生成文件，将版本化的安装包及增量包上传到独立下载域名的根路径（例如 `https://downloads.example.org/WorkChat-1.12.50-x64.exe`），再执行 `node deploy/windows-release.cjs sign production --r2` 回读校验。最后将新生成的版本化清单发布到原站，并保留原站文件。
+- 默认从聊天站点下载。如需使用 R2 等独立存储，请在构建前将 [发布工具](deploy/windows-delta.cjs) 和 [客户端校验逻辑](element-web/apps/desktop/src/windows-delta.ts) 的 `downloads.example.org` 换成自己的 HTTPS 下载域名，并同步测试样例。先签名生成文件，将版本化的安装包及增量包上传到独立下载域名的根路径（例如 `https://downloads.example.org/WorkChat-1.12.51-x64.exe`），再执行 `node deploy/windows-release.cjs sign production --r2` 回读校验。最后将新生成的版本化清单发布到原站，并保留原站文件。
 - 自建域名默认使用本站账号。仓库保留了可选的 [CAS 配置](deploy/configure-server.py) 和 [账号状态校验](company_chat/training.py) 示例。预留的 `sso-chat.example.org`、`learn.example.org` 和 `admin.example.org` 需要配套的外部身份服务，普通部署无需启用。
 - 根目录的两个 `.cmd` 是已初始化 WSL 实验环境的快捷入口，需要独立证书和测试配置。首次部署请使用上面的站点包。
 

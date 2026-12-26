@@ -14,7 +14,7 @@ const { build, Platform, Arch } = localRequire("electron-builder");
 const asar = localRequire("@electron/asar");
 const domain = process.argv[2];
 const lab = !domain;
-const version = "1.12.50";
+const version = "1.12.51";
 if (domain && !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) {
     throw new Error("请传入小写完整域名，不含协议、路径和端口。");
 }

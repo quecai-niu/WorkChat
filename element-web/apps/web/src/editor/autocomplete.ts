@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-26.
 Copyright 2019-2024 New Vector Ltd.
 Copyright 2019 The Matrix.org Foundation C.I.C.
 
@@ -99,7 +100,11 @@ export default class AutocompleteWrapperModel {
                 ];
             case "user":
                 // Insert suffix only if the pill is the part with index 0 - we are at the start of the composer
-                return this.partCreator.createMentionParts(this.partIndex === 0, text, completionId || "");
+                return this.partCreator.createMentionParts(
+                    this.partIndex === 0 && completion.suffix !== " ",
+                    text,
+                    completionId || "",
+                );
             case "command":
                 // command needs special handling for auto complete, but also renders as plain texts
                 return [(this.partCreator as CommandPartCreator).command(text)];

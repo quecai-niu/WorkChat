@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-26.
 Copyright 2017-2024 New Vector Ltd.
 Copyright 2016 Aviral Dasgupta
 
@@ -18,6 +19,7 @@ import Autocompleter, {
 } from "../../../autocomplete/Autocompleter";
 import SettingsStore from "../../../settings/SettingsStore";
 import RoomContext from "../../../contexts/RoomContext";
+import UserProvider from "../../../autocomplete/UserProvider";
 
 const MAX_PROVIDER_MATCHES = 20;
 
@@ -88,7 +90,7 @@ export default class Autocomplete extends React.PureComponent<IProps, IState> {
         }
 
         // Query hasn't changed so don't try to complete it
-        if (oldQuery === this.props.query) {
+        if (oldQuery === this.props.query && oldRoom?.roomId === this.props.room.roomId) {
             return;
         }
 
@@ -98,6 +100,15 @@ export default class Autocomplete extends React.PureComponent<IProps, IState> {
     public componentWillUnmount(): void {
         this.autocompleter?.destroy();
         clearTimeout(this.debounceCompletionsRequest);
+    }
+
+    private get showingMembers(): boolean {
+        return (
+            this.props.query.startsWith("@") &&
+            !!this.autocompleter?.providers.some(
+                (provider) => provider instanceof UserProvider && provider.groupMentions,
+            )
+        );
     }
 
     private complete(query: string, selection: ISelectionRange): Promise<void> {
@@ -120,7 +131,7 @@ export default class Autocomplete extends React.PureComponent<IProps, IState> {
         let autocompleteDelay = SettingsStore.getValue("autocompleteDelay");
 
         // Don't debounce if we are already showing completions
-        if (this.state.completions.length > 0 || this.state.forceComplete) {
+        if (this.showingMembers || this.state.completions.length > 0 || this.state.forceComplete) {
             autocompleteDelay = 0;
         }
 
@@ -133,14 +144,15 @@ export default class Autocomplete extends React.PureComponent<IProps, IState> {
 
     private async processQuery(query: string, selection: ISelectionRange): Promise<void> {
         if (!this.autocompleter) return;
-        const completions = await this.autocompleter.getCompletions(
+        const autocompleter = this.autocompleter;
+        const completions = await autocompleter.getCompletions(
             query,
             selection,
             this.state.forceComplete,
-            MAX_PROVIDER_MATCHES,
+            this.showingMembers ? -1 : MAX_PROVIDER_MATCHES,
         );
         // Only ever process the completions for the most recent query being processed
-        if (query !== this.queryRequested) {
+        if (query !== this.queryRequested || this.autocompleter !== autocompleter) {
             return;
         }
         await this.processCompletions(completions);
@@ -156,10 +168,12 @@ export default class Autocomplete extends React.PureComponent<IProps, IState> {
              try to find it and jump to it. If not, select composer.
              */
             const currentSelection =
-                this.state.selectionOffset <= 1
-                    ? null
-                    : this.state.completionList[this.state.selectionOffset - 1].completion;
-            selectionOffset = completionList.findIndex((completion) => completion.completion === currentSelection);
+                this.state.selectionOffset <= 1 ? null : this.state.completionList[this.state.selectionOffset - 1];
+            selectionOffset = completionList.findIndex((completion) =>
+                currentSelection?.type === "user"
+                    ? completion.completionId === currentSelection.completionId
+                    : completion.completion === currentSelection?.completion,
+            );
             if (selectionOffset === -1) {
                 selectionOffset = 1;
             } else {
@@ -328,7 +342,12 @@ export default class Autocomplete extends React.PureComponent<IProps, IState> {
             .filter((completion) => !!completion);
 
         return !this.state.hide && renderedCompletions.length > 0 ? (
-            <div id="mx_Autocomplete" className="mx_Autocomplete" ref={this.containerRef} role="listbox">
+            <div
+                id="mx_Autocomplete"
+                className={classNames("mx_Autocomplete", { mx_Autocomplete_groupMembers: this.showingMembers })}
+                ref={this.containerRef}
+                role="listbox"
+            >
                 {renderedCompletions}
             </div>
         ) : null;

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-26.
 Copyright 2019-2024 New Vector Ltd.
 Copyright 2019 The Matrix.org Foundation C.I.C.
 
@@ -18,6 +19,7 @@ import * as Avatar from "../Avatar";
 import defaultDispatcher from "../dispatcher/dispatcher";
 import { Action } from "../dispatcher/actions";
 import SettingsStore from "../settings/SettingsStore";
+import SdkConfig from "../SdkConfig";
 import { getFirstGrapheme, graphemeSegmenter } from "../utils/strings";
 
 const REGIONAL_EMOJI_SEPARATOR = String.fromCodePoint(0x200b);
@@ -202,6 +204,15 @@ abstract class PlainBasePart extends BasePart {
 
             // split if we are at the beginning of the part text
             if (offset === 0) {
+                return false;
+            }
+
+            // Chinese text often has no space before a mention. Keep email addresses as plain text.
+            if (
+                chr === "@" &&
+                SdkConfig.get("company_chat") &&
+                /[\p{Script=Han}，。！？、：；（）　]/u.test(this._text[offset - 1])
+            ) {
                 return false;
             }
 

@@ -1,4 +1,5 @@
 /*
+Modified by WorkChat, 2026-12-26.
 Copyright 2024 New Vector Ltd.
 Copyright 2018 Michael Telatynski <7t3chguy@gmail.com>
 Copyright 2017, 2018 New Vector Ltd
@@ -33,6 +34,9 @@ import { makeUserPermalink } from "../utils/permalinks/Permalinks";
 import { type ICompletion, type ISelectionRange } from "./Autocompleter";
 import MemberAvatar from "../components/views/avatars/MemberAvatar";
 import { type TimelineRenderingType } from "../contexts/RoomContext";
+import SdkConfig from "../SdkConfig";
+import DMRoomMap from "../utils/DMRoomMap";
+import { displayUsername, nickname } from "../stores/Usernames";
 
 const USER_REGEX = /\B@\S*/g;
 
@@ -44,6 +48,7 @@ export default class UserProvider extends AutocompleteProvider {
     public matcher: QueryMatcher<RoomMember>;
     public users?: RoomMember[];
     public room: Room;
+    public readonly groupMentions: boolean;
     private statusViewModels = new Map<string, UserStatusIconViewModel>();
 
     public constructor(room: Room, renderingType?: TimelineRenderingType) {
@@ -53,6 +58,9 @@ export default class UserProvider extends AutocompleteProvider {
             renderingType,
         });
         this.room = room;
+        this.groupMentions =
+            !!SdkConfig.get("company_chat") &&
+            (!DMRoomMap.shared()?.getUserIdForRoomId(room.roomId) || room.getJoinedMemberCount() > 2);
         this.matcher = new QueryMatcher<RoomMember>([], {
             keys: ["name"],
             funcs: [(obj) => obj.userId.slice(1)], // index by user id minus the leading '@'
@@ -121,6 +129,37 @@ export default class UserProvider extends AutocompleteProvider {
         const { command, range } = this.getCurrentCommand(rawQuery, selection, force);
 
         const fullMatch = command?.[0];
+        if (this.groupMentions && fullMatch?.startsWith("@") && range) {
+            const term = fullMatch.slice(1).toLowerCase();
+            const members = this.users ?? [];
+            const matches = term
+                ? members.filter(
+                      (member) =>
+                          nickname(member.userId, member.name).toLowerCase().includes(term) ||
+                          displayUsername(member.userId).includes(term),
+                  )
+                : members;
+            return (limit < 0 ? matches : matches.slice(0, limit)).map((member) => {
+                const name = nickname(member.userId, member.name);
+                const number = displayUsername(member.userId);
+                return {
+                    completion: name.startsWith("@") ? name : "@" + name,
+                    completionId: member.userId,
+                    type: "user",
+                    suffix: " ",
+                    href: makeUserPermalink(member.userId),
+                    component: (
+                        <PillCompletion
+                            title={name}
+                            description={term && number.includes(term) && !name.includes(number) ? number : undefined}
+                        >
+                            <MemberAvatar member={member} size="24px" />
+                        </PillCompletion>
+                    ),
+                    range,
+                };
+            });
+        }
         // Don't search if the query is a single "@"
         if (fullMatch && fullMatch !== "@") {
             // Don't include the '@' in our search query - it's only used as a way to trigger completion
@@ -167,7 +206,9 @@ export default class UserProvider extends AutocompleteProvider {
 
         const currentUserId = MatrixClientPeg.safeGet().credentials.userId;
         this.users = this.room.getJoinedMembers().filter(({ userId }) => userId !== currentUserId);
-        this.users = this.users.concat(this.room.getMembersWithMembership(KnownMembership.Invite));
+        if (!this.groupMentions) {
+            this.users = this.users.concat(this.room.getMembersWithMembership(KnownMembership.Invite));
+        }
 
         this.users = sortBy(this.users, (member) => 1e20 - lastSpoken[member.userId] || 1e20);
 
@@ -178,12 +219,11 @@ export default class UserProvider extends AutocompleteProvider {
         if (!this.users) return;
         if (!user) return;
         if (user.userId === MatrixClientPeg.safeGet().getSafeUserId()) return;
+        if (this.groupMentions && user.membership !== KnownMembership.Join) return;
 
         // Move the user that spoke to the front of the array
-        this.users.splice(
-            this.users.findIndex((user2) => user2.userId === user.userId),
-            1,
-        );
+        const index = this.users.findIndex((member) => member.userId === user.userId);
+        if (index >= 0) this.users.splice(index, 1);
         this.users = [user, ...this.users];
 
         this.matcher.setObjects(this.users);
